@@ -13,39 +13,32 @@ The dissertation studies contracting out in K-12 education through three essays:
 
 ## What is in this repository
 
-This is the research code as I wrote and used it, in R Markdown (data collection, cleaning, descriptive analysis)
-and Stata (models). The scripts are long working files: they include exploratory checks and notes to myself.
+This repository holds the data collection and data cleaning code, in R Markdown. The analysis and model code
+(R and Stata) is not included.
 
 ```
 shared/                         building blocks used by more than one essay
   Web_Scraping.Rmd              downloads: GaDOE and GOSA files, Census ACS, BLS and BEA APIs
   Data_Cleaning_District.Rmd    district-level data: NCES (CCD, F-33), GOSA, test scores, district IDs, charter-system status
-  Chapter 2_CPI.Rmd             CPI deflator
 
 essay1_charter_competition/
   Data_Cleaning_Chapter2.Rmd    cleaning for Essay 1: charter share, covariates, fiscal variables
   Data_Cleaning_Essay1.Rmd      tidier rewrite of the charter-share part (in progress)
-  Chapter2_Data_Analysis.Rmd    final assembly, instruments, need-capacity measures, export to Stata
-  stata_2sls.do                 2SLS models
 
 essay2_borrowing_costs/
   Chapter3_DataCleaning.Rmd     bond, rating and district data; issuer-to-district matching
-  Chapter3_Analysis.Rmd         descriptive statistics and analysis
-  mannual_heckman_panel.do      Heckman two-step models
-  xtheckmanfe_chapter3.do       panel selection model
 
 essay3_charter_systems/
   Essay3_DataCleaning.Rmd       test scores (CRCT), attendance, graduation, covariates, final panel
-  Essay3_Descriptive.Rmd        descriptive statistics and figures
 ```
 
 ## How the scripts connect
 
 - `shared/Web_Scraping.Rmd` and `shared/Data_Cleaning_District.Rmd` run first. They save intermediate files
   (district IDs, NCES, GOSA, BEA, BLS, ACS) that the essay scripts read.
-- Essay 1: `Data_Cleaning_Chapter2.Rmd` -> `Chapter2_Data_Analysis.Rmd` -> `stata_2sls.do`
-- Essay 2: `Chapter3_DataCleaning.Rmd` -> `Chapter3_Analysis.Rmd` and the two `.do` files
-- Essay 3: `Data_Cleaning_District.Rmd` -> `Essay3_DataCleaning.Rmd` -> `Essay3_Descriptive.Rmd`
+- Essay 1: `Data_Cleaning_Chapter2.Rmd`
+- Essay 2: `Chapter3_DataCleaning.Rmd`
+- Essay 3: `Data_Cleaning_District.Rmd` -> `Essay3_DataCleaning.Rmd`
 
 ## Data
 
@@ -61,8 +54,7 @@ No data are included in this repository.
 - File paths in the scripts point to folders on my own computers and need to be changed to run elsewhere.
 - API keys are not stored in the scripts. They are read from environment variables
   (`CENSUS_API_KEY`, `BLS_API_KEY`, `BEA_API_KEY`), which can be set in `.Renviron`.
-- Main R packages: tidyverse, data.table, readxl, haven, sf, tidycensus, fixest.
-  Stata packages: ivreg2, ivreghdfe, reghdfe, weakiv, xtheckmanfe, estout.
+- Main R packages: tidyverse, data.table, readxl, haven, sf, tidycensus.
 
 ## Contact
 
