@@ -38,7 +38,6 @@ GA_schools_0919_detail <- read_excel("Data/GA_schools_0919_detail.xlsx")
 GA_schools_0919[GA_schools_0919 == "\x86"] <- NA
 GA_schools_0919_detail[GA_schools_0919_detail == "†"] <- NA
 
-head(GA_schools_0919)
 ```
 
 
@@ -71,7 +70,6 @@ GA_schools_0919_joined<-GA_schools_0919%>%
   #        Agency = "Agency_Name")%>%
   # select(-c("Agency Name [Public School] 2018-19":"Agency Name [Public School] 2008-09"))
 
-names(GA_schools_0919_joined)
 
 ```
 
@@ -84,30 +82,7 @@ names(GA_schools_0919_joined)
 # 8-Other education agencies (include)
 
 cols <- names(GA_schools_0919_joined)[26:36]
-lapply(cols, function(cn) table(GA_schools_0919[[cn]]))
 
-# 4-Regional Education Service Agency (RESA) - EXCLUDE
-GA_schools_0919_joined%>%
-  filter(if_any(c(26:36),
-                ~ . == "4-Regional Education Service Agency (RESA)"))
-
-# 5-State agency providing elementary and/or secondary level instruction
-# : YOUTH DETENTION CENTER, Youth development center, for the deaf and blind -> EXCLUDE
-GA_schools_0919_joined%>%
-  filter(if_any(c(26:36),
-                ~ . == "5-State agency providing elementary and/or secondary level instruction"))
-
-# 7-Independent Charter District: state charter schools -> INCLUDE
-# Three schools in Warren County in 2012 is wrongly flagged as charter schools & 7-Independent Charter District - !!CORRECTION NEEDED!!
-GA_schools_0919_joined%>%
-  filter(if_any(c(26:36),
-                ~ . == "7-Independent Charter District"),
-         if_any(c(37:47), ~ . == "1-Yes"))
-
-# 8-Other education agencies (include): only MOUNTAIN EDUCATION HIGH SCHOOL only 8 in 2010 - !!CORRECTION NEEDED!!
-GA_schools_0919_joined%>%
-  filter(if_any(c(26:36),
-                ~ . == "8-Other education agencies"))
 
 ```
 
@@ -137,7 +112,6 @@ GA_schools_0919_clean1 <- GA_schools_0919_joined%>%
     )
 
 cols <- names(GA_schools_0919_clean1)[26:36]
-lapply(cols, function(cn) table(GA_schools_0919_clean1[[cn]])) # now there are only two types 1-Regular local school district that is NOT a component of a supervisory union ;7-Independent Charter District 
 
 # saveRDS(GA_schools_0919_clean1, file = "Data/GA_schools_0919_clean1.rds")
 ```
@@ -150,7 +124,6 @@ GA_schools_0919_location <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/GA
         `Agency ID - NCES Assigned [Public School] Latest available year` = col_character()))
 
 GA_schools_0919_location[GA_schools_0919_location == "†"] <- NA
-head(GA_schools_0919_location)
 
 # data2: charter school attendance zone
 StateCharterLocation <- read_excel("G:/My Drive/Dissertation/Chapter 2/Data/StateCharterLocation.xlsx", 
@@ -212,7 +185,6 @@ StateCharterLocation_joined<-StateCharterLocation%>%
   filter(!is.na(Latitude))%>%
   select(1:4,15,16)
 
-names(StateCharterLocation_joined)
 
 # saveRDS(StateCharterLocation_joined, , file = "Data/StateCharterLocation_joined.rds")
 ```
@@ -227,7 +199,6 @@ geo_statecharters_meter <- st_transform(geo_statecharters, 26917) #change degree
 
 buffer5 <- set_units(5, "miles")  # units object
 buffer_5 <- st_buffer(geo_statecharters_meter, dist = buffer5)
-buffer_5
 ```
 
 ```{r GA school district polygons}
@@ -241,7 +212,6 @@ ga_unsd <- school_districts(state = "13", type = "unified", year = 2019, class =
 
 ga_unsd_meter <- st_transform(ga_unsd, 26917) #transfrom in meters
 
-ga_unsd_meter
 
 # saveRDS(ga_unsd_meter, , file = "Data/ga_unsd_meter.rds")
 ```
@@ -308,7 +278,6 @@ StateCharterLocation_AZ <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/Sta
 AZ_filter<-AZ_filter%>%
   left_join(StateCharterLocation_AZ %>% select(AZ, LEAID, STID, NAME_LEA, landarea), by = "AZ")
 
-AZ_filter%>%filter(AZ == "Statewide")%>%distinct(NCESID12)
 # Statewide Attendance Zone %in% c("130024204249", "130023904226", "130024804288", "130024404272", "130023804205", "130025004325", "130023404179", "130024104229", "130024504293", "130024304253")
 
 
@@ -356,23 +325,17 @@ address_changed <- overlap_weight%>%
   distinct(NCESID12)%>%
   pull()
 
-address_changed
 
 test<-GA_schools_0919_location_long%>%
   filter(`School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% address_changed)%>%
   arrange(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`, as.numeric(Year))%>%
   mutate(state = "Georgia")
 
-test%>%
-  distinct(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`, `Agency ID - NCES Assigned [Public School] Latest available year`, `Location Address 1`)%>%
-  group_by(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`)%>%
-  filter(n()>1)
 
 # geocode from the adress
 install.packages("tidygeocoder")
 library(tidygeocoder)
 
-names(test)
 
 longlat_updated<-test %>%
   geocode(
@@ -423,10 +386,7 @@ geo_statecharters_meter <- st_transform(geo_statecharters, 26917) #change degree
 
 buffer5 <- set_units(5, "miles")  # units object
 buffer_5 <- st_buffer(geo_statecharters_meter, dist = buffer5)
-buffer_5
 
-# GA school districts
-ga_unsd_meter
 
 #intersecting
 # (optional but recommended) ensure valid geometries
@@ -489,7 +449,6 @@ StateCharterLocation_AZ <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/Sta
 AZ_filter<-AZ_filter%>%
   left_join(StateCharterLocation_AZ %>% select(AZ, LEAID, STID, NAME_LEA, landarea), by = "AZ")
 
-AZ_filter%>%filter(AZ == "Statewide")%>%distinct(NCESID12)
 # Statewide Attendance Zone %in% c("130024204249", "130023904226", "130024804288", "130024404272", "130023804205", "130025004325", "130023404179", "130024104229", "130024504293", "130024304253")
 
 
@@ -544,8 +503,6 @@ GA_schools_0919_clean1_long<-GA_schools_0919_clean1%>%
   pivot_wider(names_from = variable, values_from = value)%>%
   filter(!is.na(`Agency Name`))
 
-names(overlap_weight)
-names(GA_schools_0919_clean1_long)
 
 # Adding details back
 SC_0919_weight_detail <- overlap_weight%>%
@@ -567,7 +524,6 @@ SC_0919_weight_detail <- overlap_weight%>%
          Black = "Black or African American Students")%>%
   mutate(across(Enrollment:Black, as.numeric))
 
-names(SC_0919_weight_detail)
 options(scipen = 999)
 
 # sum of the state charter school enrollment by district, year
@@ -582,7 +538,6 @@ SC_0919 <- SC_0919_weight_detail%>%
   arrange(year, STID)%>%
   distinct(year, STID, SC_sum, SC_num)
 
-SC_0919
 # saveRDS(SC_0919, file = "Data/SC_0919.rds")
 ```
 
@@ -596,7 +551,6 @@ GA_schools_0919_nonSC <- GA_schools_0919_clean1%>%
 
 # All reglar Agencies
 cols <- names(GA_schools_0919_nonSC)[26:36]
-lapply(cols, function(cn) table(GA_schools_0919_nonSC[[cn]]))
 
 ```
 
@@ -631,7 +585,6 @@ GA_schools_0919_nonSC_clean_noCCA <- GA_schools_0919_nonSC_clean%>%
 ```{r sample test: (4-1) Charter Alternatives}
 # Data without cleaning by hands just remove those schools with one year of miscoding
 cols <- names(GA_schools_0919_nonSC_clean_noCCA)[37:47]
-lapply(cols, function(cn) table(GA_schools_0919_nonSC_clean_noCCA[[cn]]))
 
 charter_clean <- GA_schools_0919_nonSC_clean_noCCA %>%
   mutate(n_yes = rowSums(across(37:47, ~ . == "1-Yes"), na.rm = TRUE),  #counting the number of charter status for each school
@@ -660,8 +613,6 @@ nonSC_long_1 <- charter_clean%>%
   select(1,3,5,9,14:18)%>%
   filter(!is.na(`Total Students, All Grades (Excludes AE)`)) #24,329
 
-names(nonSC_long_1)
-nonSC_long_1
 ```
 
 ####join the charter share data
@@ -706,7 +657,6 @@ PS_0919_1<- readRDS("Data/PS_0919_1.rds")
 LC_0919_1<- readRDS("Data/LC_0919_1.rds")
 SC_0919 <- readRDS("Data/SC_0919.rds")
 
-names(NCES0419)
 
 Chartershare_0919<-NCES0419%>%
   filter(year > 2008)%>%
@@ -721,8 +671,6 @@ Chartershare_0919<-NCES0419%>%
     )%>%
   select(-c(locale, FTEteachers, ptr:salary_teacher_oth))
 
-Chartershare_0919%>%
-  filter(enrollment<PS_sum_alt)
 
 # saveRDS(Chartershare_0919, "Data/Chartershare_0919.rds")
 ```
@@ -760,24 +708,11 @@ for (year in years) {
 ```
 
 ```{r bind rows and clean the data}
-# See if variable names are compatible
-ref_vars <- names(fte_list[[1]]) #reference names
-all_setequal <- sapply(fte_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-all_setequal
-all(sapply(fte_list, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
 
-lapply(fte_list, function(x) names(x))
 
 # Combine into one data frame
 GA_school_0919_FTE <- bind_rows(fte_list)
 
-#descriptive
-summary(GA_school_0919_FTE)
-psych::describe(GA_school_0919_FTE)
-skimr::skim(GA_school_0919_FTE)
-
-#clean the data
-names(GA_school_0919_FTE)
 
 GA_school_0919_FTE_clean<-GA_school_0919_FTE%>%
   select(Year, "System ID":"TOTAL")%>%
@@ -792,14 +727,12 @@ GA_school_0919_FTE_clean<-GA_school_0919_FTE%>%
   separate(`School Name`, into = c("INSTN_NUMBER", "INSTN_NAME"), sep = " - ", fill = "right")%>%
   select(-c(Female_Black, Male_Black))
 
-summary(GA_school_0919_FTE_clean)
 
 saveRDS(GA_school_0919_FTE_clean, file = "Data/GA_school_0919_FTE_clean.rds")
 ```
 ### (2) Enrollment by subgroup (school level, ED, SWD, LEP)
 ```{r data 2011-19}
 load("G:\\My Drive\\Research\\Data\\School-level\\Data_GA_Schools\\GADOE\\enrollment1122_school.RData") # enrollment1122_school
-table(enrollment1122_school$SCHOOL_YEAR)
 
 enrollment1119<-enrollment1122_school%>%
   select(SCHOOL_YEAR, SCHOOL_DISTRCT_CD, INSTN_NUMBER, ENROLL_PERCENT_BLACK, ENROLL_PERCENT_ED, ENROLL_PERCENT_SWD, ENROLL_PERCENT_LEP)%>%
@@ -811,7 +744,6 @@ enrollment1119<-enrollment1122_school%>%
 en_2009 <- read_excel("G:/My Drive/Research/Data/School-level/Data_GA_Schools/GADOE/Enrollment by subgroups/2009.xls")
 en_2010 <- read_excel("G:/My Drive/Research/Data/School-level/Data_GA_Schools/GADOE/Enrollment by subgroups/2010.xls")
 
-names(en_2009)
 en_2009_clean<-en_2009%>%
   separate(SysSchoolID, into = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), sep = ":", fill = "right")%>%
   mutate(SCHOOL_YEAR = "2009")%>%
@@ -836,12 +768,6 @@ GA_school_0919_FTE2_clean<-rbindlist(list(en_2009_clean, en_2010_clean, enrollme
   fill = TRUE,
   use.names = TRUE)
 
-summary(GA_school_0919_FTE2_clean)
-
-table(GA_school_0919_FTE2_clean$SCHOOL_DISTRCT_CD)
-
-jmv::descriptives(  data = GA_school_0919_FTE2_clean,   formula = ENROLL_PERCENT_BLACK+ENROLL_PERCENT_ED+ENROLL_PERCENT_SWD+ENROLL_PERCENT_LEP  
-               ~ SCHOOL_YEAR, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F) # there are bunch of LEP missing in 2011...
 
 saveRDS(GA_school_0919_FTE2_clean, file = "Data/GA_school_0919_FTE2_clean.rds")
 
@@ -865,7 +791,6 @@ Lexile_1519_SCH_03<-Lexile_1519%>%
   filter(DETAIL_LEVEL == "School Level",
          ACDMC_LVL_CD == "03") #6247
 
-saveRDS(Lexile_1519, file = "Data/Lexile_1519.rds")
 saveRDS(Lexile_1519_SCH_03, file = "Data/Lexile_1519_SCH_03.rds")
 
 ```
@@ -873,9 +798,6 @@ saveRDS(Lexile_1519_SCH_03, file = "Data/Lexile_1519_SCH_03.rds")
 ### (4) Expenditure (schools)
 ```{r}
 load("G:\\My Drive\\Research\\Data\\School-level\\Data_GA_Schools\\GADOE\\RevExp1123_school_exp.RData")
-table(RevExp1123_school$`REVENUES/EXPENDITURES`)
-# except for 'Central Office' 'Maintenance Facility' 'Transportation Facility' 'Other Auxillary Facility'
-names(RevExp1123_school)
 
 GA_school_1119_Exp <-RevExp1123_school%>%
   #excluding Renovation and Capital Projects,Debt Services expenditures
@@ -901,10 +823,6 @@ Lexile_1519_SCH_03 <- readRDS("Data/Lexile_1519_SCH_03.rds")%>%
   mutate(INSTN_NUMBER = as.character(str_pad(INSTN_NUMBER, width = 4, side = "left", pad = "0")))
 GA_school_1119_Exp <- readRDS("Data/GA_school_1119_Exp.rds")%>%
   mutate(INSTN_NUMBER = as.character(str_pad(INSTN_NUMBER, width = 4, side = "left", pad = "0")))
-
-names(GA_school_0919_FTE_clean)
-names(GA_school_0919_FTE2_clean)
-table(GA_school_1119_Exp$INSTN_NAME)
 
 
 GOSA_school_0919<-GA_school_0919_FTE_clean%>%
@@ -936,8 +854,6 @@ nonLC <- GA_schools_0919_nonSC_clean_noCCA%>%
   pivot_wider(names_from = variable, values_from = value)%>%
   filter(`Charter School` == "2-No")
 
-names(nonLC)
-table(nonLC$Year)
 
 # saveRDS(nonLC, file = "Data/nonLC.rds")
 
@@ -957,18 +873,12 @@ GOSA_school_0919_nonLC<-nonLC_clean%>%
 # jmv::descriptives(data = GOSA_school_0919_nonLC,   formula = Total_NCES+ Black_NCES+Total+Black
 #                ~ Year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F) # It seems the data is consistent
 
-summary(GOSA_school_0919_nonLC)
-names(GOSA_school_0919_nonLC)
 
 GOSA_school_0919_nonLC_clean<-GOSA_school_0919_nonLC%>%
   select(1:6,10,7,14:19)
 ```
 
 ```{r district average}
-# I need the average of ENROLL_PERCENT_ED ENROLL_PERCENT_SWD ENROLL_PERCENT_LEP AVG_LEXILE_SCORE   EXP_TOTAL weighted by # of students
-# first, remove the row withs NAs for each variable
-# second, get the weighted average = original variables * Total/Total_dist.  Total_dist = sum(Total, na.rm = TRUE)
-names(GOSA_school_0919_nonLC_clean)
 
 # enrollment, enrollment^2                                                                  
 ENROLL_dist<-GOSA_school_0919_nonLC_clean%>%
@@ -1031,10 +941,6 @@ nonLC_avg_0919 <- ENROLL_dist%>%
   full_join(LEXILE_dist, by = c("Year", "SCHOOL_DISTRCT_CD") )%>%
   full_join(EXP_dist, by = c("Year", "SCHOOL_DISTRCT_CD") )
 
-names(nonLC_avg_0919)
-
-jmv::descriptives(data = nonLC_avg_0919,   formula = Total_dist +Total_dist_sq+FRL_dist_p + SWD_wt_avg + LEP_wt_avg + LEXILE_wt_avg + EXP_pp_wt_avg
-               ~ Year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F) # It seems the data is consistent
 
 saveRDS(nonLC_avg_0919, file = "Data/nonLC_avg_0919.rds")
 ```
@@ -1081,8 +987,6 @@ saveRDS(RESA_GA, file = "Data/RESA_GA.rds")
 #### (3) FTE, student demographic: total enrollment, Female, minority, low-income, LEP, disability
 ```{r}
 GA_FTE_0419 <- readRDS("Data/GA_FTE_0419.rds") #GOSA data
-head(GA_FTE_0419)
-names(GA_FTE_0419)
 
 GA_FTE_0919 <- GA_FTE_0419 %>%
   filter(as.numeric(year)> 2008)%>%
@@ -1105,7 +1009,6 @@ GA_FTE_0919<- readRDS("Data/GA_FTE_0919.rds")
 GA_FTE_0919_RESA<-GA_FTE_0919 %>%
   left_join(RESA_GA%>%select(STID, RESA), by = c("school_dstrct_cd" = "STID"))
 
-summary(GA_FTE_0919_RESA)
 ```
 
 ```{r}
@@ -1122,8 +1025,6 @@ GA_RESA_black_0919<-GA_FTE_0919_RESA%>%
   ungroup%>%
   select(year, school_dstrct_cd, RESA, avg_black_RESA_withoutself)%>%
   arrange(RESA, year)
-
-saveRDS(GA_RESA_black_0919, file = "Data/GA_RESA_black_0919.rds")
 
 
 GA_FTE_status_RESA_black_0919<-GA_FTE_status_0919%>%
@@ -1158,13 +1059,10 @@ salesratio1019_cleaned <- saleratio_STID %>%
   select(year, name, STID, taxdigest, city)%>%
   distinct(year, name, STID, taxdigest, city)
 
-saveRDS(salesratio1019_cleaned, file = "Data/salesratio1019_cleaned.rds")
-
 
 GA_0919<-GA_FTE_status_RESA_black_0919%>%
   full_join(salesratio1019_cleaned%>%select(-name), by = c("year", "school_dstrct_cd"="STID"))
 
-summary(GA_0919)
 
 saveRDS(GA_0919, file = "Data/GA_0919.rds")
 
@@ -1178,7 +1076,6 @@ saveRDS(GA_0919, file = "Data/GA_0919.rds")
 setwd("../School District//CWIFT")
 
 file_names <- list.files(pattern = "_LEA.*\\.txt$")
-file_names
 
 # Create an empty list to store data frames
 data_list <- list()
@@ -1204,7 +1101,6 @@ cwift1519_LEA_clean <- cwift1519_LEA %>%
   mutate(Year = as.character(Year),
          LEAID = as.character(LEAID))
 
-table(cwift1519_LEA_clean$Year)
 
 saveRDS(cwift1519_LEA_clean, file = "Data/cwift1519_LEA_clean.rds")
 
@@ -1250,8 +1146,6 @@ NCES_Fin_0919<-Fin95_20_clean%>%
          exp_current_pp = TCURELSC/fte)%>%
   select(Year, LEAID, STID, fte, everything())
 
-
-summary(NCES_Fin_0919)
 
 saveRDS(NCES_Fin_0919, file = "Data/NCES_Fin_0919.rds")
 
@@ -1366,7 +1260,6 @@ for (i in 2010:2014) {
   ACS_data[[as.character(i)]] <- acs_data
 }
 
-view(ACS_data[["2010"]] )
 
 ```
 
@@ -1411,7 +1304,6 @@ for (i in 2015:2016) {
   ACS_data[[as.character(i)]] <- acs_data
 }
 
-view(ACS_data[["2015"]] )
 
 ```
 
@@ -1454,7 +1346,6 @@ for (i in 2017:2018) {
   ACS_data[[as.character(i)]] <- acs_data
 }
 
-view(ACS_data[["2017"]] )
 
 ```
 
@@ -1498,7 +1389,6 @@ for (i in 2019) {
 }
 
 
-view(ACS_data[["2019"]] )
 ```
 
 
@@ -1508,9 +1398,6 @@ ACS0919 <- bind_rows(ACS_data)%>%
   filter(GEOID %in% GA_Districts_ALLID$LEAID)%>%
   select (year, everything())
 
-#descriptive
-psych::describe(ACS0919)
-skimr::skim(ACS0919)
 
 saveRDS(ACS0919, file = "Data/ACS0919.rds")
 ```
@@ -1542,7 +1429,6 @@ Chartershare_0919 <- readRDS("Data/Chartershare_0919.rds")
 Essay1_dv_0919 <- readRDS("Data/Essay1_dv_0919.rds")
 # Essay1_0919_IV <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/Data/Essay1_0919_IV.rds")
 
-names(Essay1_dv_0919)
 
 Essay1_0919_withoutIV <- Chartershare_0919 %>%
   # full_join(Essay1_0919_IV, by = c("year", "LEAID"))%>%
@@ -1558,8 +1444,6 @@ CPI_ALLurban_0020 <- readRDS("Data/CPI_ALLurban_0020.rds")%>%
 ```
 
 ```{r nominal to real}
-# real = nominal * current CPI/past CPI
-names(Essay1_0919_withoutIV)
 
 Essay1_0919_real <- Essay1_0919_withoutIV%>%
   left_join(CPI_ALLurban_0020, by = c("year"="Year"))%>%
@@ -1572,7 +1456,6 @@ Essay1_0919_real <- Essay1_0919_withoutIV%>%
          stateaid_real = TSTREV_real/(Income_percapita_real*Population))%>%
   select(-c(annual_avg_wkly_wage, Income_household_median, Income_percapita, Housingprice_median, TOTALREV:exp_current_pp, EXP_pp_wt_avg, taxdigest, taxprice, stateaid))
 
-names(Essay1_0919_real)
 
 saveRDS(Essay1_0919_real, file = "Data/Essay1_0919_real.rds")
 ```
@@ -1586,11 +1469,8 @@ Essay1_0919_real <- readRDS("Data/Essay1_0919_real.rds")
 Essay1_1519<-Essay1_0919_real%>%
   filter(as.numeric(year)>2014)
 
-names(Essay1_1519)
 
 options(scipen = 999)
-skimr::skim(Essay1_1519)
-summary(Essay1_1519)
 ```
 
 ```{r DataExplorer}
@@ -1603,9 +1483,6 @@ library(ggplot2)
 library(tidyr)
 library(dplyr)
 
-# name of numeric variables
-numeric_vars <- Essay1_1519 %>% select(where(is.numeric)) %>% names()
-numeric_vars
 
 #check if I need to use logarithmic form from skewness
 check_variable <- function(var, var_name, data) {
@@ -1683,7 +1560,6 @@ border_long <- border_df %>%
   tidyr::unnest(neighbors) %>%
   rename(neighbor_GEOID = neighbors)
 
-print(border_long)
 ```
 
 ```{r school districts in the same RESA}
@@ -1730,13 +1606,7 @@ exceptions<-border_long%>%
 # Select only numeric columns and compute correlation matrix
 Essay1_0919_real <- readRDS("Data/Essay1_0919_real.rds")
 
-Essay1_corr<-Essay1_0919_real%>%filter(as.numeric(year)>=2014)%>%mutate(STID = as.numeric(as.factor(STID)), year = as.numeric(year))
-numeric_Essay1_corr <- Essay1_corr[, sapply(Essay1_corr, is.numeric)]# %>%select(-c(LEA_CWIFTEST ,LEXILE_wt_avg))
-cor_matrix <- cor(numeric_Essay1_corr, use = "complete.obs")
-sort(round(cor_matrix["Chartershare_local", ], 2), decreasing = TRUE) # Sort by absolute correlation (most correlated first)& Round for readability
 
-model <- lm(Chartershare_local ~ ., data = numeric_Essay1_corr)
-summary(model)
 ```
 
 ```{r matching}
@@ -1746,7 +1616,6 @@ summary(model)
 exceptions<- readRDS("Data/exceptions.rds")
 Essay1_matching <-Essay1_0919_real%>%
   filter(as.numeric(year) == 2014)
-names(Essay1_matching)
 
 #matching covariates are based on local charter share/community characteristics/school district characteristics
 
@@ -1842,8 +1711,6 @@ Essay1_0919_IV1_LC<-Essay1_0919_real%>%
   rename(Chartershare_local = Chartershare_local.x,
          Chartershare_local_IV1 = Chartershare_local.y)
 
-model <- lm(Chartershare_local ~ ., data = Essay1_0919_IV1_LC%>%filter(year>2014)%>%select(c(Chartershare_local, Chartershare_local_IV1)))
-summary(model)
 
 # Chartershare_local_IV1  0.82985    0.02443  33.974 < 0.0000000000000002 ***
 # Multiple R-squared:  0.5624,	Adjusted R-squared:  0.5619 
@@ -1858,13 +1725,6 @@ summary(model)
 # Select only numeric columns and compute correlation matrix
 Essay1_0919_real <- readRDS("Data/Essay1_0919_real.rds")
 
-Essay1_corr<-Essay1_0919_real%>%filter(as.numeric(year)>=2014)%>%mutate(STID = as.numeric(as.factor(STID)), year = as.numeric(year))
-numeric_Essay1_corr <- Essay1_corr[, sapply(Essay1_corr, is.numeric)]# %>%select(-c(LEA_CWIFTEST ,LEXILE_wt_avg))
-cor_matrix <- cor(numeric_Essay1_corr, use = "complete.obs")
-sort(round(cor_matrix["Chartershare_state", ], 2), decreasing = TRUE) # Sort by absolute correlation (most correlated first)& Round for readability
-
-model <- lm(Chartershare_state ~ ., data = numeric_Essay1_corr)
-summary(model)
 
 ```
 
@@ -1875,7 +1735,6 @@ summary(model)
 exceptions<- readRDS("Data/exceptions.rds")
 Essay1_matching <-Essay1_0919_real%>%
   filter(as.numeric(year) == 2014)
-names(Essay1_matching)
 
 #matching covariates are based on local charter share/community characteristics/school district characteristics
 
@@ -1957,16 +1816,6 @@ matched<-results%>%
   arrange(LEAID)%>%
   select(LEAID, nn_LEAID)
 
-Essay1_0919_matching_SC1<-Essay1_0919_real%>%
-  select(year, LEAID, Chartershare_state)%>%
-  left_join(matched, by = "LEAID")%>%
-  rename(matched_LEAID = nn_LEAID)%>%
-  left_join(Essay1_0919_real%>% select(year, LEAID, Chartershare_state), by = c("year", "matched_LEAID" = "LEAID"))%>%
-  rename(Chartershare_state = Chartershare_state.x,
-         Chartershare_state_matchingIV1 = Chartershare_state.y)
-
-model <- lm(Chartershare_state ~ ., data = Essay1_0919_matching_SC1%>%filter(year>2014)%>%select(c(Chartershare_state, Chartershare_state_matchingIV1)))
-summary(model)
 
 # Chartershare_state_matchingIV1   2.9575     0.3324   8.898 <0.0000000000000002 ***
 # Multiple R-squared:  0.08102,	Adjusted R-squared:  0.07999 
@@ -1974,12 +1823,10 @@ summary(model)
 
 ## (2) commission schools
 ```{r data}
-GA_schools_0919_long_clean <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/Data/GA_schools_0919_long_clean.rds")
 Comission_list <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/Comission_list.csv", 
     col_types = cols(year = col_character(), 
         NCESID12 = col_character(), SDID = col_character()))
 
-Comission_list
 ```
 
 
@@ -1992,10 +1839,7 @@ GA_schools_0919_location <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/GA
         `Agency ID - NCES Assigned [Public School] Latest available year` = col_character()))
 
 GA_schools_0919_location[GA_schools_0919_location == "†"] <- NA
-head(GA_schools_0919_location)
 
-# data2: charter school attendance zone
-Comission_list
 
 # make data1 long
 GA_schools_0919_location_long <- GA_schools_0919_location%>%
@@ -2037,7 +1881,6 @@ Comission_location<-Comission_list%>%
   filter(!is.na(Latitude))%>%
   select(1:5,12,7:9)
 
-names(Comission_location)
 
 # saveRDS(Comission_location, file = "Data/Comission_location.rds")
 ```
@@ -2052,7 +1895,6 @@ geo_statecharters_meter <- st_transform(geo_statecharters, 26917) #change degree
 
 buffer5 <- set_units(5, "miles")  # units object
 buffer_5 <- st_buffer(geo_statecharters_meter, dist = buffer5)
-buffer_5
 ```
 
 ```{r GA school district polygons}
@@ -2066,7 +1908,6 @@ ga_unsd <- school_districts(state = "13", type = "unified", year = 2011, class =
 
 ga_unsd_meter <- st_transform(ga_unsd, 26917) #transfrom in meters
 
-ga_unsd_meter
 
 # saveRDS(ga_unsd_meter, , file = "Data/ga_unsd_meter.rds")
 ```
@@ -2148,8 +1989,6 @@ Comission_SD <-overlap_weight_comm%>%
   ungroup()%>%
   distinct(year, STID, enrollment_commission, school_num_commission)
 
-Comission_SD
-saveRDS(Comission_SD, file = "Data/Comission_SD.rds")
 ```
 
 ```{r state charter IV}
@@ -2192,17 +2031,6 @@ Essay1_0919_IV1_SC <- growthrate_SC%>%
          Chartershare_state_IV2 = SC_num_growth_rate * school_num_commission    
     )
 
-summary(Essay1_0919_IV1_SC$Chartershare_state)
-summary(Essay1_0919_IV1_SC$Chartershare_state_IV1)
-summary(Essay1_0919_IV1_SC$Chartershare_state_IV2)
-
-Essay1_0919_IV1_SC
-
-model1 <- lm(Chartershare_state ~ Chartershare_state_IV1, data = Essay1_0919_IV1_SC)
-model2 <- lm(Chartershare_state ~ Chartershare_state_IV2, data = Essay1_0919_IV1_SC)
-
-summary(model)
-stargazer(model1, model2,model3,model4, type ="text")
 
 ```
 
@@ -2231,7 +2059,6 @@ Essay1_1519_withIV<-Essay1_0919_real%>%
 ## adding variables after proposal
 ```{r data}
 Essay1_1519_withIV<- readRDS("cleaned/Essay1_1519_withIV.rds")
-Essay1_1519_withIV
 ```
 
 ```{r (1) the # of charter schools}
@@ -2326,10 +2153,6 @@ CCD_schoolnumbers_long<-CCD_schoolnumbers%>%
          )%>%
   select(STID, year, Locale, city, rural)
 
-table(CCD_schoolnumbers_long$year)
-table(CCD_schoolnumbers_long$Locale)
-table(CCD_schoolnumbers_long$Locale, CCD_schoolnumbers_long$city)
-table(CCD_schoolnumbers_long$Locale, CCD_schoolnumbers_long$rural)
 
 ## 2) joining
 Essay1_1519_reg <- Essay1_1519_reg_2%>%
@@ -2347,8 +2170,6 @@ saveRDS(Essay1_1519_reg, file = "cleaned/Essay1_1519_reg.rds")
 
 ```{r explore the data}
 Essay1_1519_reg<-readRDS("cleaned/Essay1_1519_reg.rds")
-Essay1_1519_reg
-names(Essay1_1519_reg)
 
 Essay1_1519_fe <- Essay1_1519_reg%>%
   mutate(Total_dist_log = log(Total_dist),
@@ -2365,7 +2186,6 @@ tc <- feols(log(rev_local_pp_real) ~ log(taxdigest_real) + log(Income_household_
             cluster = ~ LEAID,  # or ~STID for state-level
             data = Essay1_1519_fe)
 
-summary(tc)
 ```
 
 ```{r estimating expenditure needs}
@@ -2380,31 +2200,7 @@ en_fe2 <-feols(log(EXP_pp_wt_avg_real) ~
                | STID + year, #fixed
       cluster = ~ LEAID,
       data = Essay1_1519_fe)
-summary(en_fe2)
 
-
-en_fe1<-feols(log(EXP_pp_wt_avg_real) ~ 
-                 LEXILE_wt_avg + LEA_CWIFTEST +
-                 FRL_dist_p + LEP_wt_avg + SWD_wt_avg + Total_dist_log + Total_dist_log_sq +
-                 College_P + Senior_P + Owneroccupied_P + log(taxprice_real) + log(stateaid_real) +
-                 charter + SWSS + 
-                 total_localC + total_stateC 
-                 # city + time-invariant district characteristics such as urban status are absorbed by the district fixed effects.
-               | year, #fixed
-      cluster = ~ LEAID,
-      data = Essay1_1519_fe)
-
-en_ols <-feols(log(EXP_pp_wt_avg_real) ~ 
-                 LEXILE_wt_avg + LEA_CWIFTEST +
-                 FRL_dist_p + LEP_wt_avg + SWD_wt_avg + Total_dist_log + Total_dist_log_sq +
-                 College_P + Senior_P + Owneroccupied_P + log(taxprice_real) + log(stateaid_real) +
-                 charter + SWSS + 
-                 total_localC + total_stateC, #fixed
-      cluster = ~ LEAID,
-      data = Essay1_1519_fe)
-
-etable(en_ols, en_fe1, en_fe2,
-       fitstat = c("n", "r2", "ar2", "ivf", "wh"), digits  = 2)
 
 ### 2SLS
 # en_iv_feols1 <-feols(log(EXP_pp_wt_avg_real) ~ 
@@ -2454,11 +2250,8 @@ Essay1_full <-Essay1_1519_fe %>%
          RR = rev_local_pp_real/RRC,
          EP = EXP_pp_wt_avg_real/EN)
  
-skimr::skim(Essay1_full)
-summary(Essay1_full)
 
 options(scipen = 999)
-round(psych::describe(Essay1_full)[, c("n","mean","sd","min","max")], 2)
 
 saveRDS(Essay1_full, file = "cleaned/Essay1_full.rds")
 ```
@@ -2471,10 +2264,7 @@ Essay1_full<-Essay1_full %>%
 #turn off scientific notation
 options(scipen = 999)
 
-psych::describe(Essay1_full)
-skimr::skim(Essay1_full)
 
-names(Essay1_full)
 ```
 
 
@@ -2593,23 +2383,6 @@ long <- long %>%
     RR = "Revenue Reserve",
     EP = "Expenditure Pressure"))
 
-means <- long %>%
-  group_by(var) %>%
-  summarise(mu = mean(value), .groups = "drop")
-
-ggplot(long, aes(x = value)) +
-  geom_histogram(aes(y = after_stat(count)), bins = 30, color = "black") +
-  facet_wrap(~ var, scales = "free") +
-  labs(x = NULL, y = "Number of observations") +
-  theme_classic() +
-  theme(
-    strip.background = element_blank(),   # removes facet label background
-    axis.title.y = element_text(),
-    axis.text.y  = element_text(),        # keep Y axis values
-    axis.ticks.y = element_line()
-  ) +
-  geom_vline(data = means, aes(xintercept = mu),
-             color = "red", linewidth = 0.7)
 
 ```
 
@@ -2623,55 +2396,7 @@ state <- Essay1_0919_real %>%
   mutate(state_entry = if_else(Chartershare_state_IV1>0, 2015, Inf))%>%
   select(LEAID, state_entry)
 
-local <- Essay1_0919_real %>%
-  filter(year == "2009")%>% # only 9 cases
-  mutate(local_entry = if_else(Chartershare_local_IV1>0, 2015, Inf))%>%
-  select(LEAID, local_entry)
   
-Essay1_0919_entry<-Essay1_reg%>%
-  left_join(state, by = "LEAID")%>%
-  left_join(local, by = "LEAID")%>%
-  mutate(year_num = as.numeric(year),
-         LEAID_num = as.numeric(LEAID))
-
-table(Essay1_0919_entry$year, Essay1_0919_entry$state_entry)
-table(Essay1_0919_entry$year, Essay1_0919_entry$local_entry)
-
-Essay1_0919_entry_rel <- Essay1_0919_entry %>%
-  mutate(rel_year_state = year_num - state_entry,
-         rel_year_local = year_num - local_entry,
-         rel_year_state = if_else(is.infinite(rel_year_state), -1000L, as.integer(rel_year_state)),
-         rel_year_local = if_else(is.infinite(rel_year_local), -1000L, as.integer(rel_year_local)))
-```
-
-
-```{r making event study plot for all outcomes}
-outcomes <- c("TG", "FG", "RR", "EN")
-panel_labels <- c("Panel A. Tax Gap", "Panel B. Fiscal Gap", "Panel C. Revenue Reserve", "Panel D. Expenditure Needs")
-
-# Run a model for each outcome and extract coefficients
-all_coef <- purrr::map2_dfr(outcomes, panel_labels, function(outcome, label) {
-  
-  formula <- as.formula(paste0(outcome, " ~ i(rel_year_state, ref = c(0, -1000)) | LEAID + year_num"))
-  
-  model <- fixest::feols(formula,
-                         data = Essay1_0919_entry_rel %>%
-                           filter(rel_year_state >= 0 | rel_year_state == -1000),
-                         cluster = ~LEAID)
-  
-  broom::tidy(model, conf.int = TRUE) %>%
-    filter(grepl("rel_year_state", term)) %>%
-    mutate(
-      rel_year_state    = as.numeric(gsub("rel_year_state::", "", term)),
-      actual_year = rel_year_state + 2015,
-      outcome     = outcome,
-      label       = label
-    ) %>%
-    # Add reference year 0
-    bind_rows(tibble(rel_year_state = 0, actual_year = 2015,
-                     estimate = 0, conf.low = 0, conf.high = 0,
-                     outcome = outcome, label = label))
-})
 ```
 
 
@@ -2691,16 +2416,12 @@ library(ggplot2)
 library(tidyr)
 library(dplyr)
 
-# name of numeric variables
-numeric_vars <- Essay1_1519 %>% select(where(is.numeric)) %>% names()
-numeric_vars
 
 tc_var <- c("rev_local_pp_real", "taxdigest_real", "Income_household_median_real")
 
 # Run for your two variables
 check_variable("rev_local_pp_real", names("rev_local_pp_real"), Essay1_1519)
 
-names(Essay1_reg)
 
 outcome_vars<-Essay1_reg%>%select("TC":"EP")%>%names()
 
@@ -2709,17 +2430,11 @@ for (var in outcome_vars) {
 }
 
 check_variable("Chartershare_local", "Chartershare_local", Essay1_reg)
-hist(Essay1_reg[["Chartershare_local"]],
-     main   = "Chartershare_local (Log)",
-     col    = "coral",
-     border = "white",
-     xlab   = "ln(Chartershare_local)")
 
 Essay1_reg <- Essay1_reg %>%
   mutate(charter_ihs = log(Chartershare_local + 
                            sqrt(Chartershare_local^2 + 1)))
 
-hist(Essay1_reg$charter_ihs)
 
 check_variable("charter_ihs", "charter_ihs", Essay1_reg)
 # IHS transform does not do much
@@ -2744,7 +2459,6 @@ GA_FTE_0919<- readRDS("Data/GA_FTE_0919.rds")
 GA_FTE_0919_RESA<-GA_FTE_0919 %>%
   left_join(RESA_GA%>%select(STID, RESA), by = c("school_dstrct_cd" = "STID"))
 
-summary(GA_FTE_0919_RESA)
 ```
 
 # Varibles
@@ -2786,12 +2500,6 @@ qcewGetAreaData <- function(year, qtr, area) {
 
 # ******************************************************************************************
 
-# example
-Appling <- qcewGetAreaData("2014", "a", "13001")%>%
-  filter(own_code == 5,
-         industry_code == 10
-         )%>%
-  select(area_fips, year, annual_avg_wkly_wage, avg_annual_pay)
 ```
 
 ```{r download 2009-2013 zip files }
@@ -2882,8 +2590,6 @@ qcew_ga_1419 <- bind_rows(lapply(years, function(y) {
 ```
 
 ```{r 2009-2019 bind rows}
-names(qcew_ga_0913)
-names(qcew_ga_1419)
 
 qcew_ga_0919<-qcew_ga_0913%>%
   rename(area_fips = Code,
@@ -2949,9 +2655,6 @@ for (i in 2009:2019) {
 ACS0919_county <- bind_rows(ACS_county)%>%
   select (year, everything())
 
-#descriptive
-psych::describe(ACS0919_county)
-skimr::skim(ACS0919_county)
 
 ```
 
@@ -2989,7 +2692,6 @@ file_names <- list.files(pattern = "^\\d{2}\\.sas7bdat$")
 # $ – end of the filename.
 
 file_names <- file_names[c(5:7)]
-file_names
 
 # Create an empty list to store data frames
 data_list <- list()
@@ -3103,7 +2805,6 @@ for (i in length(data_list):2) {
   print(data_list[[i]][, !names(data_list[[i]]) %in% names(data_list[[i - 1]])])
 }
 
-NCES_district0814 <- rbindlist(data_list, fill=TRUE)
 ```
 
 ```{r cleaning the data - for merging purpose}
@@ -3122,25 +2823,10 @@ NCES_district08 <- data_list[[1]] %>%
   filter(FIPST == 13 & TYPE == 1)%>%
   select(LEAID, STID, NAME)
 
-summary(NCES_district08)
-table(NCES_district08$LEAID)
-
-summary(GA_Districts_08)
-
-length(unique(NCES_district08$LEAID)) ==  length(NCES_district08$LEAID)
-length(unique(NCES_district08$CONUM)) ==  length(NCES_district08$CONUM) #CONUM is not unique
-
-length(unique(GA_Districts_08$LEAID)) ==  length(GA_Districts_08$LEAID)
-length(unique(GA_Districts_08$CONUM)) ==  length(GA_Districts_08$CONUM) #CONUM is not unique
 
 GA_Districts_ALLID <- GA_Districts_08%>%
   left_join(NCES_district08, by = "LEAID")
 
-length(unique(GA_Districts_ALLID$STID)) ==  length(GA_Districts_ALLID$STID) #STID is unique
-length(unique(GA_Districts_ALLID$LEAID)) ==  length(GA_Districts_ALLID$LEAID) #LEAID is unique
-length(unique(GA_Districts_ALLID$CENSUSID)) ==  length(GA_Districts_ALLID$CENSUSID) #CENSUSID is unique
-
-write.csv(GA_Districts_ALLID, "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/GA_Districts_ALLID.csv", row.names = FALSE)
 
 # Save a single object
 saveRDS(GA_Districts_ALLID, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/GA_Districts_ALLID.rds")
@@ -3163,45 +2849,15 @@ for (file in file_names) {
   data_list[[file]] <- data  # Store each data frame in the list
   }
 
-Reduce(intersect, lapply(data_list, names)) 
 # common variables: 
 # [1] "SCHOOL_YEAR"     "FIPST"           "STATENAME"       "ST"              "LEA_NAME"        "STATE_AGENCY_NO" "UNION"          
 # [8] "ST_LEAID"        "LEAID" 
 
-NCES2017_1 <- data_list[[1]]
 
 # make data wide
 
-# checking how many unique values in the data set using "LEAID - unique district #"
-length(unique(data_list[[1]]$LEAID)) ==  length(data_list[[1]]$LEAID)
-length(unique(data_list[[2]]$LEAID)) ==  length(data_list[[2]]$LEAID) #False
-length(unique(data_list[[3]]$LEAID)) ==  length(data_list[[3]]$LEAID) #FALSE
 
 # make data_list[[2]] wide
-
-table(data_list[[2]]$RACE_ETHNICITY)
-
-NCES2017_2_wide <- data.table::dcast(as.data.table(data_list[[2]]), 
-                                     LEAID ~ RACE_ETHNICITY, 
-                                     fun.aggregate = sum, 
-                                     value.var = "STUDENT_COUNT")
-
-length(unique(NCES2017_2_wide$LEAID)) ==  length(NCES2017_2_wide$LEAID)
-
-# Create the new dataframe with a sum column
-NCES2017_2 <- NCES2017_2_wide %>%
-  rowwise() %>%
-  mutate(TOTETH = sum(c_across(2:ncol(.))))%>% 
-  ungroup()%>%
-  rename(HISP = `Hispanic/Latino`,
-         BLACK = `Black or African American`,
-         WHITE = White)%>%
-  select(LEAID, HISP, BLACK, WHITE, TOTETH)
-
-# make data_list[[3]] wide
-data_list[[3]]
-names(data_list[[3]])
-table(data_list[[3]]$STAFF)
 
 
 NCES2017_3_wide <- data.table::dcast(as.data.table(data_list[[3]]), 
@@ -3209,10 +2865,8 @@ NCES2017_3_wide <- data.table::dcast(as.data.table(data_list[[3]]),
                                      fun.aggregate = sum, 
                                      value.var = "STAFF_COUNT")
 
-length(unique(NCES2017_3_wide$LEAID)) ==  length(NCES2017_3_wide$LEAID)
 
 names <- names(NCES2017_3_wide)
-names
 # Create the new dataframe with a sum column
 # NCES2017_3 <- NCES2017_3_wide %>%
 #   rename(LEASUP	= `LEA Administrative Support Staff`,
@@ -3224,13 +2878,7 @@ names
 
 #leftjoin
 
-NCES2017 <- NCES2017_1%>%
-  left_join(NCES2017_2, by = "LEAID")%>%
-  left_join(NCES2017_3_wide, by = "LEAID")
 
-# Data Cleaning a little
-NCES2017 <- NCES2017 %>%
-  mutate(SURVYEAR="2016", .before = LEAID)
 ```
 
 ```{r 2018}
@@ -3247,46 +2895,14 @@ for (file in file_names) {
   data_list[[file]] <- data  # Store each data frame in the list
   }
 
-Reduce(intersect, lapply(data_list, names)) 
 # common variables: 
 # [1] "SCHOOL_YEAR"     "FIPST"           "STATENAME"       "ST"              "LEA_NAME"        "STATE_AGENCY_NO" "UNION"          
 # [8] "ST_LEAID"        "LEAID" 
 
 ### make data wide
 
-# checking how many unique values in the data set using "LEAID - unique district #"
-length(unique(data_list[[1]]$LEAID)) ==  length(data_list[[1]]$LEAID)
-length(unique(data_list[[2]]$LEAID)) ==  length(data_list[[2]]$LEAID) #False
-length(unique(data_list[[3]]$LEAID)) ==  length(data_list[[3]]$LEAID) #FALSE
-
-NCES2018_1 <- data_list[[1]]
-
 
 # make data_list[[2]] wide
-
-table(data_list[[2]]$RACE_ETHNICITY)
-
-NCES2018_2_wide <- data.table::dcast(as.data.table(data_list[[2]]), 
-                                     LEAID ~ RACE_ETHNICITY, 
-                                     fun.aggregate = sum, 
-                                     value.var = "STUDENT_COUNT")
-
-length(unique(NCES2018_2_wide$LEAID)) ==  length(NCES2018_2_wide$LEAID)
-
-# Create the new dataframe with a sum column
-NCES2018_2 <- NCES2018_2_wide %>%
-  rowwise() %>%
-  mutate(TOTETH = sum(c_across(2:ncol(.))))%>% 
-  ungroup()%>%
-  rename(HISP = `Hispanic/Latino`,
-         BLACK = `Black or African American`,
-         WHITE = White)%>%
-  select(LEAID, HISP, BLACK, WHITE, TOTETH)
-
-# make data_list[[3]] wide
-data_list[[3]]
-names(data_list[[3]])
-table(data_list[[3]]$STAFF)
 
 
 NCES2018_3_wide <- data.table::dcast(as.data.table(data_list[[3]]), 
@@ -3294,10 +2910,8 @@ NCES2018_3_wide <- data.table::dcast(as.data.table(data_list[[3]]),
                                      fun.aggregate = sum, 
                                      value.var = "STAFF_COUNT")
 
-length(unique(NCES2018_3_wide$LEAID)) ==  length(NCES2018_3_wide$LEAID)
 
 names <- names(NCES2018_3_wide)
-names
 # Create the new dataframe with a sum column
 # NCES2018_3 <- NCES2018_3_wide %>%
 #   rename(LEASUP	= `LEA Administrative Support Staff`,
@@ -3309,13 +2923,7 @@ names
 
 #leftjoin
 
-NCES2018 <- NCES2018_1%>%
-  left_join(NCES2018_2, by = "LEAID")%>%
-  left_join(NCES2018_3_wide, by = "LEAID")
 
-# Data Cleaning a little
-NCES2018 <- NCES2018 %>%
-  mutate(SURVYEAR="2017", .before = LEAID)
 ```
 
 
@@ -3338,9 +2946,6 @@ NCES2018 <- NCES2018 %>%
 relationship19 <- read_sas("Data/grf19_lea_county.sas7bdat")
 GA_Districts_ALLID <- readRDS("Data/GA_Districts_ALLID.rds")
 
-duplicatesGA<-relationship19%>%
-  filter(LEAID %in% GA_Districts_ALLID$LEAID,
-         LEAID %in% c("1300120","1300510", "1300600", "1304540", "1305340"))
 #there is five city school systems that lie in two counties, 
 #first, landarea should be calculated as a sum of areas in both counties
 #Second, the primary county is determined by the land area, specifically the county in which the majority of the school system lies geographically.
@@ -3364,6 +2969,4 @@ GA_Districts_ALLID<-relationship19%>%
   select(LEAID, STCOUNTY, CENSUSID, STID, NAME_LEA,NAME_COUNTY , NAME_GA, landarea )
 
 saveRDS(GA_Districts_ALLID, file = "cleaned/GA_Districts_ALLID.rds")
-write.csv(GA_Districts_ALLID, "cleaned/GA_Districts_ALLID.csv", row.names = FALSE)
 ```
-

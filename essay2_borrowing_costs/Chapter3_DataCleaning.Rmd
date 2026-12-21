@@ -27,9 +27,6 @@ library("readxl")
 #IPREO
 ```{r data until 2016}
 ipreo_until2016 <- read_dta("FRC_data/IPREO/ipreodatabase.dta")
-summary(ipreo_until2016$sale_date_time) # "2000-01-04" ~ "2016-07-12"
-names(ipreo_until2016)
-ipreo_until2016
 
 ipreo_until2016_sub<-ipreo_until2016%>%
   filter(Issuer_State != "",
@@ -75,20 +72,6 @@ files<-files[1:4]
 # Read all files with n_max = 2
 data_list <- map(files, ~ read_sas(.x, n_max = 2))
 
-class(data_list[[1]][[47]])
-class(data_list[[2]][[47]])
-class(data_list[[3]][[47]])
-class(data_list[[4]][[47]])
-
-class(data_list[[1]][[53]])
-class(data_list[[2]][[53]])
-class(data_list[[3]][[53]])
-class(data_list[[4]][[53]])
-
-class(data_list[[1]][[54]])
-class(data_list[[2]][[54]])
-class(data_list[[3]][[54]])
-class(data_list[[4]][[54]])
 
 data_list <- lapply(data_list, function(df) {
   df[[47]] <- as.Date(df[[47]])
@@ -113,19 +96,10 @@ data_list <- lapply(data_list, function(df) {
 #bind rows
 ipreo_1619 <- rbindlist(data_list, fill = TRUE)
 
-names(ipreo_1619)
 
 cols <- c("Column60", "Column61", "Column62", "Column63", "Column64",
           "Column65", "Column66", "Column67", "Column68")
 
-print(table(ipreo_1619$Column60)) # something is wrong here...
-
-# also one of Last_Sale_Date or First_Coupon_Date is "POSIXct" type and corrupted.
-ipreo_1619 %>%
-  select(-c(Last_Sale_Date, First_Coupon_Date ))%>%
-  filter(cusip9 == "108709UA2")%>%
-  select(where(~ inherits(., "POSIXct"))) %>%
-  sapply(function(x) typeof(x))
 
 ipreo_1619_fixed<- ipreo_1619 %>%
   select(-c(Last_Sale_Date, First_Coupon_Date))
@@ -133,20 +107,14 @@ ipreo_1619_fixed<- ipreo_1619 %>%
 # ipreo_1619_fixed<-ipreo_1619 %>%
 #   mutate(across(where(~ inherits(., "POSIXct")), ~ as.character(.)))
 
-ipreo_1619_fixed%>%
-  filter(if_any(all_of(cols), ~ .>0 & . != "NULL")) # one column with cusip9 == "108709UA2" is the problem
 
 ipreo_1619_fixed<-ipreo_1619_fixed%>%
   filter(cusip9 != "108709UA2")
 
-names(ipreo_1619_fixed)
-head(ipreo_1619_fixed)
-table(ipreo_1619_fixed$Underwriter_Type)
 ```
 
 ```{r}
 
-table(ipreo_1619_fixed$Bid_Award)
 
 # select only variables im interested
 ipreo_1619_fixed_sub<-ipreo_1619_fixed%>%
@@ -182,37 +150,16 @@ ipreo_1619_fixed_sub<-ipreo_1619_fixed%>%
            "nic_tic_amount"
            ))
 
-ipreo_1619_fixed_sub
 ```
 
 ## merging ~2016 2016-19 files
 ```{r data name check}
-# Get names of all datasets
-all_names <- map(list(ipreo_until2016, ipreo_1619_fixed_sub), names)
-all_names
 
-summary(ipreo_until2016_sub$sale_date_time) #range "2000-01-04" ~ "2016-07-12"
-summary(ipreo_1619_fixed_sub$Sale_date) #range "2016-01-04" ~ "2019-12-30"
 
 ipreo_until20160103 <- ipreo_until2016_sub %>%
   filter(sale_date_time >= as.Date("2009-01-01"),
          sale_date_time <= as.Date("2016-01-04"))
 
-summary(ipreo_until20160103$sale_date_time) #range "2009-01-05 ~ "2015-12-29"
-
-names(ipreo_until20160103)
-names(ipreo_1619_fixed_sub)
-
-# All unique variable names across all datasets
-all_vars <- reduce(map(list(ipreo_until20160103, ipreo_1619_fixed_sub), names), union)
-
-# For each dataset, show which variables are present (TRUE/FALSE)
-name_check <- map_dfr(list(ipreo_until20160103, ipreo_1619_fixed_sub), ~ data.frame(t(all_vars %in% names(.x))), .id = "dataset")
-colnames(name_check) <- c("dataset", all_vars)
-print(name_check)
-
-setdiff(names(ipreo_until20160103), names(ipreo_1619_fixed_sub))
-setdiff(names(ipreo_1619_fixed_sub), names(ipreo_until20160103))
 
 ipreo_until20160103<-ipreo_until20160103%>%
   rename(Sale_date = sale_date_time,
@@ -229,7 +176,6 @@ ipreo_1619_fixed_sub<-ipreo_1619_fixed_sub%>%
 ipreo_0919 <-rbindlist(list(ipreo_until20160103,ipreo_1619_fixed_sub), fill = TRUE)%>%
   filter(nchar(cusip9) == 9)
 
-names(ipreo_0919)
 
 saveRDS(ipreo_0919, file = "Data/ipreo_0919.rds")
 ```
@@ -294,11 +240,6 @@ bondinfo <- fread(
   quote = ""       # also fixes the quoting warning
 )
 
-bondinfo%>%
-  select("maturity_date_d", "settlement_date_d", "dated_date_d")
-
-# check columns look right
-glimpse(bondinfo)
 
 bondinfo_sub <- bondinfo%>%
   select(c(
@@ -374,7 +315,6 @@ common_bond_1119<-mergent_withoutratings_1119%>%
   # filter(cusip_c %in% ipreo_0919$cusip9)%>% #454,818 common cusip
   left_join(ipreo_0919_sub,
             by = c("cusip_c" = "cusip9")) # 1,249,376
-ipreo_0919%>%distinct(issue_key_no)
 # skimr::skim(mergent_withoutratings_1119)
 # table(common_bond_1119$coupon_code_c, useNA = "ifany")
 # table(common_bond_1119$debt_type_c, useNA = "ifany")
@@ -438,8 +378,6 @@ common_bond_cleaned<-common_bond_1119%>%
     offering_type_c %in% c("COMP", "NEGO") #either competitive or negotiated sale
     ) #705733
 
-common_bond_cleaned #622,400 cusips
-common_bond_cleaned%>%distinct(issue_id_l)# 54,447 issuers
 # table(common_bond_cleaned$offering_type_c)
 # table(common_bond_cleaned$state_c)
 # table(common_bond_cleaned$security_code_i)
@@ -448,7 +386,6 @@ common_bond_cleaned%>%distinct(issue_id_l)# 54,447 issuers
 # summary(common_bond_cleaned$maturity_date_d)
 # summary(common_bond_cleaned$years_to_maturity)
 
-saveRDS(common_bond_cleaned, file = "Data/common_bond_cleaned.rds")
 ```
 
 ```{r school districts filtering}
@@ -521,19 +458,11 @@ ratingmh <- fread(
   select(-c(X9))%>%
   distinct()
 
-#ratingmh and ratingm have different cusip
-ratingm%>%
-  filter(!(cusip_c %in% ratingmh$cusip_c))
-ratingmh%>%
-  filter(!(cusip_c %in% ratingm$cusip_c))
 
 #bind two data
 Moodys1019<-rbindlist(list(ratingm, ratingmh), fill = TRUE)%>%
   distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d, .keep_all = TRUE)
 
-Moodys1019
-
-table(Moodys1019$rating_type_c)
 
 ```
 
@@ -550,9 +479,6 @@ moodys_scale <- c("C", "Ca",
                   "Aa3", "Aa2", "Aa1",
                   "Aaa")
 
-#filter only underlying ratings (with normal ratings), and cusip_c is found in common_LT_bond_SDonly
-# Named vector: names are ratings, values are 1-21 as character
-notch_map <- setNames(as.character(seq_along(moodys_scale)), moodys_scale)
 
 Moodys1019_lt_und <- Moodys1019%>%
   filter(rating_type_c == "UND_LT" & (rating_c %in% moodys_scale) & (cusip_c %in% common_LT_bond_SDonly$cusip_c))%>%
@@ -562,8 +488,6 @@ Moodys1019_lt_und <- Moodys1019%>%
   )%>%
   distinct(issue_id_l, maturity_id_l, cusip_c, rating_date_d, moody_new_undlt, moody_new_undlt_f)
 
-Moodys1019_lt_und
-names(Moodys1019_lt_und)
 # 1) filter cases with unique ratings with its earlier rating date
 Moodys1019_uniqR <- Moodys1019_lt_und[
   order(rating_date_d)
@@ -579,7 +503,6 @@ Moodys1019_uniqR<-Moodys1019_uniqR%>%
     uniq_date=n_distinct(rating_date_d))%>%
   ungroup()
   
-table(Moodys1019_uniqR$n_row, Moodys1019_uniqR$uniq_date)
   #        1      2
   # 1 102034      0
   # 2    232    104
@@ -634,9 +557,6 @@ Moodys1019_uniqR_22<-Moodys1019_uniqR%>%
 Moodys1019_clean<-rbindlist(list(Moodys1019_uniqR_1, Moodys1019_uniqR_21, Moodys1019_uniqR_22), fill = TRUE)%>%
   select(c("issue_id_l", "maturity_id_l", "cusip_c", "rating_date_d", "moody_new_undlt", "moody_new_undlt_f", "rating_group"))
 
-Moodys1019_clean%>%distinct(cusip_c) #unique to cusip 102,202
-Moodys1019_clean%>%distinct(issue_id_l) # 9,264 unique issues
-Moodys1019_clean%>%distinct(issue_id_l, moody_new_undlt) #9,267 unique issue + ratings
 
 saveRDS(Moodys1019_clean, file = "Data/Moodys1019_clean.rds") 
 ```
@@ -644,8 +564,6 @@ saveRDS(Moodys1019_clean, file = "Data/Moodys1019_clean.rds")
 ```{r join bond+ratings}
 Moodys1019_clean<-readRDS("Data/Moodys1019_clean.rds") 
 
-common_LT_bond_SDonly%>%
-  inner_join(Moodys1019_clean, by=c("issue_id_l", "maturity_id_l", "cusip_c")) #same as Moodys1019 file: 98,528
 
 bond_SDonly_moodys<-common_LT_bond_SDonly%>%
   left_join(Moodys1019_clean, by=c("issue_id_l", "maturity_id_l", "cusip_c"))
@@ -656,36 +574,6 @@ saveRDS(bond_SDonly_moodys, file = "Data/bond_SDonly_moodys.rds")
 #-------------------------bond & school district name matching-----------------------
 # Independent school districts lists - NCES & CENSUS gov ID might not match well. USE NCES data instead
 
-
-```{r 2017 Government Units Listing data}
-# Govt_Units_2017_IDPSD <- read_excel("Data/Govt_Units_2017_Final.xlsx", sheet = "School District")
-# Govt_Units_2017_DPSD <- read_excel("Data/Govt_Units_2017_Final.xlsx", sheet = "DEP School District")
-# f33_2017<-read_sas("Data/f33_2017.sas7bdat")
-# head(f33_2017)
-# 
-# f33_2017<-f33_2017%>%
-#   select(LEAID, CENSUSID, STABBR)%>%
-#   mutate(CENSUSID = case_when(CENSUSID == "N" ~ NA,
-#                               TRUE ~ CENSUSID))
-# 
-# Govt_Units_2017_IDPSD <-Govt_Units_2017_IDPSD%>%
-#   mutate(type = "IDP")%>%
-#   filter(SCHOOL_LEVEL_DESCRIPTION %in% c("03 - Elementary and Secondary", "01 - Elementary Only", "02 - Secondary Only"))%>% # not including # 04 - Post-Secondary, 05 - Special or Vocational Education, 06 - Non-Operating		
-#   select(-c(WEB_ADDRESS, ENROLLMENT, ENROLLMENT_YEAR, ZIP4, SCHOOL_LEVEL_DESCRIPTION))
-# 
-# Govt_Units_2017_DPSD<-Govt_Units_2017_DPSD%>%
-#   select(-c(WEB_ADDRESS, ENROLLMENT, ENROLLMENT_YEAR, ZIP4))%>%
-#   mutate(type = "DP")
-# 
-# Govt_Units_2017_SD <- rbindlist(list(Govt_Units_2017_IDPSD, Govt_Units_2017_DPSD), fill = TRUE)
-# 
-# Govt_Units_2017_SD <- Govt_Units_2017_SD%>%
-#   select(CENSUS_ID, NAME, STATE_AB, COUNTY_AREA_NAME, CITY, type)%>%
-#   left_join(f33_2017, by = c("CENSUS_ID" ="CENSUSID", "STATE_AB" = "STABBR"))%>%
-#   select(STATE_AB, LEAID, everything())
-# 
-# saveRDS(Govt_Units_2017_SD, file = "Data/Govt_Units_2017_SD.rds")
-```
 
 ```{r identify school district with same name}
 same_name_SD_2019 <- read_csv("Data/2019_same_name_school_districts.csv",  col_types = cols(`DISTRICT ID` = col_character()))
@@ -706,7 +594,6 @@ same_name_SD_2019<-same_name_SD_2019%>%
     SD_short = tolower(SD_short)
   )
 
-table(same_name_SD_2019$ST)
 
 # abbreviation to full
 common_LT_bond_SDonly_names<-common_LT_bond_SDonly%>%
@@ -718,7 +605,6 @@ common_LT_bond_SDonly_names<-common_LT_bond_SDonly%>%
                         str_squish() 
     )
 
-names(common_LT_bond_SDonly_names)
 
 # strip boilerplates
 
@@ -735,7 +621,6 @@ common_LT_bond_bp <- common_LT_bond_SDonly_names %>%
 common_LT_bond_bp <- common_LT_bond_bp[nchar(common_LT_bond_bp) > 1 &
                                      !(common_LT_bond_bp %in% no_removal) &
                                      !grepl("^\\d+$", common_LT_bond_bp)]
-common_LT_bond_bp
 common_LT_bond_bp_regex <- paste0("\\b(", paste(common_LT_bond_bp, collapse = "|"), ")\\b")
 
 common_LT_bond_SDonly_names_nobq<-common_LT_bond_SDonly_names%>%
@@ -746,8 +631,6 @@ common_LT_bond_SDonly_names_nobq<-common_LT_bond_SDonly_names%>%
     Issuer_nobp = tolower(Issuer_nobp)
   )
 
-common_LT_bond_SDonly_names_nobq 
-same_name_SD_2019
 
 #fuzzy matching 
 library(fuzzyjoin)
@@ -824,7 +707,6 @@ common_LT_bond_1 <- common_LT_bond_SDonly%>%
          )%>%
   ungroup() #7956
 
-table(common_LT_bond_1$n, common_LT_bond_1$n_null)
 
   #      0    1
   # 1 1797 4263
@@ -878,7 +760,6 @@ common_LT_bond_2 <-common_LT_bond_SDonly%>%
         )%>% #26+3+30+4 = 63 cases of issuer_long_name_c with more than 2 Issuer names
   arrange(desc(n), n_null) #48
 
-table(common_LT_bond_2$n, common_LT_bond_2$n_null)
 
 # export it to csv and handpick...
 # write.csv(common_LT_bond_2, "Data/common_LT_bond_2.csv", row.names = FALSE)
@@ -932,13 +813,9 @@ common_LT_bond_2 <- read_csv("Data/common_LT_bond_2.csv", trim_ws = FALSE)
 common_LT_bond_SDnames <- rbindlist(list(common_LT_bond_1, common_LT_bond_2), fill = TRUE)%>%
   select(-c(n, n_null, issuer_long_name_c_squish)) #7002
 
-common_LT_bond_samename%>%
-  distinct(state_c, issuer_long_name_c)%>% # 76 unique
-  distinct(state_c, issuer_long_name_c, Issuer) # all 85 unique with with Issue name 
 
 saveRDS(common_LT_bond_samename, file = "Data/common_LT_bond_samename.rds")
 saveRDS(common_LT_bond_SDnames, file = "Data/common_LT_bond_SDnames.rds")
-write.csv(common_LT_bond_SDnames, "C:/Users/Eun Joo Kwon/Downloads/common_LT_bond_SDnames.csv", row.names = FALSE)
 ```
 
 #Matching names
@@ -967,15 +844,6 @@ common_LT_bond_SDnames<-common_LT_bond_SDnames %>%
 #install.packages("tidytext")    
 library(tidytext)
 
-# get the common words
-commonwords <- common_LT_bond_SDnames%>%
-  filter(is.na(Issuer))%>%
-  unnest_tokens(word, Issuer_name, to_lower = FALSE) %>%
-  count(word, sort = TRUE) %>%
-  print(n = 50)%>%
-  select(word)%>%
-    slice(1:50)%>%
-  pull(word)
 
 # #common biagrams
 # commonbiagrams <- common_LT_bond_SDnames %>%
@@ -1039,16 +907,6 @@ bond_SDnames <- common_LT_bond_SDnames %>%
 
 # for Gov Unit Data
 
-# get the common words
-commonwords_GU <- Govt_Units_2017_SD %>%
-  unnest_tokens(word, NAME, to_lower = FALSE) %>%
-  count(word, sort = TRUE) %>%
-  print(n = 50)%>%
-  slice(1:80)%>%
-  pull(word)
-
-commonwords_GU <- commonwords_GU[nchar(commonwords_GU) > 1 & !grepl("^\\d+$", commonwords_GU)]
-commonwords_GU
 
 # change the abbreviation to full words
 Govt_Units_names <- Govt_Units_2017_SD %>%
@@ -1058,7 +916,6 @@ Govt_Units_names <- Govt_Units_2017_SD %>%
       str_squish()
   )
 
-Govt_Units_names
 ```
 
 ```{r strip boilerplates before matching}
@@ -1074,7 +931,6 @@ bond_SDnames_bp <- bond_SDnames %>%
   pull(bond_word)
 
 bond_SDnames_bp <- bond_SDnames_bp[nchar(bond_SDnames_bp) > 1 & !(bond_SDnames_bp %in% no_removal) & !grepl("^\\d+$", bond_SDnames_bp)]
-bond_SDnames_bp
 
 Govt_Units_bp <- Govt_Units_names %>%
   unnest_tokens(govunit_word, NAME_full) %>%
@@ -1083,11 +939,9 @@ Govt_Units_bp <- Govt_Units_names %>%
   pull(govunit_word)
 
 Govt_Units_bp <- Govt_Units_bp[nchar(Govt_Units_bp) > 1 & !(Govt_Units_bp %in% no_removal) & !grepl("^\\d+$", Govt_Units_bp)] # no one character words, no numbers
-Govt_Units_bp
 
 # combine the unique bp
 combined_bp <- union(bond_SDnames_bp, Govt_Units_bp)
-combined_bp
 
 # make it regex
 combined_bp_regex <- paste0("\\b(", paste(combined_bp, collapse = "|"), ")\\b")
@@ -1176,18 +1030,10 @@ Exact_match3 <-bond_SDnames_nobp_1%>%
 
 Exact_match3<- Exact_match3[-c(3, 7, 16, 20), ]
 
-Exact_match4 <-bond_SDnames_nobp_1%>%
-  inner_join(Govt_Units_names_nobp_1, 
-            by = (c("state_c" = "STATE_AB", "Issuer_name_nobp" = "NAME_clean_nobp"))
-  )%>%
-  select(c(state_c, issuer_long_name_c, Issuer, LEAID, CENSUS_ID, NAME, COUNTY_AREA_NAME, CITY, type))
 
 completed1 <- rbindlist(list(Exact_match1, Exact_match2, Exact_match3), fill = TRUE)
 
-completed1%>%
-  distinct(state_c, issuer_long_name_c) #all are unique
 
-saveRDS(completed1, file = "Data/completed1.rds")
 ```
 
 ```{r data of samename SDs -> completed2}
@@ -1199,10 +1045,7 @@ common_LT_bond_samename_CENID <- common_LT_bond_samename%>%
 
 completed2 <- rbindlist(list(completed1, common_LT_bond_samename_CENID), fill = TRUE)
 
-completed2%>%
-  distinct(state_c, issuer_long_name_c, Issuer) #all 2,439 are unique
 
-saveRDS(completed2, file = "Data/completed2.rds")
 ```
 
 ```{r leftover data}
@@ -1217,47 +1060,8 @@ bond_SDnames_nobp_1_leftover<-bond_SDnames_nobp_1 %>%
 ```
 
 
-```{r 2. bond_SDnames_nobp_1_leftover}
-
-# Perform fuzzy matching
-Govt_Units_names_nobp%>%
-  distinct(CENSUS_ID) # 12,113 independent school districts
-
-bond_SDnames_nobp_1_leftover %>%
-  inner_join(Govt_Units_names_nobp, by = c("state_c"="STATE_AB", "Issuer_name_nobp" = "NAME_clean_nobp"))
-
-# 1) bond_SDnames_nobp_1_leftover
-
-## (1)  starting with same words
-fuzzy_left_1 <- fuzzy_left_join(
-  bond_SDnames_nobp_1_leftover, Govt_Units_names_nobp,
-  by = c("state_c"="STATE_AB", "Issuer_name_full" = "NAME_full"),
-  match_fun = list(
-    `==`,
-    function(x, y) word(tolower(x), 1) == word(tolower(y), 1)
-  )
-)
-
-fuzzy_left_1<-fuzzy_left_1%>% 
-  fuzzy_left_join(
-  Govt_Units_names_nobp %>% select(c(STATE_AB, NAME, CENSUS_ID)),
-  by = c("state_c"="STATE_AB", "issuer_long_name_c" = "NAME"),
-  match_fun = list(
-    `==`,
-    function(x, y) word(tolower(x), 1) == word(tolower(y), 1)
-  )
-)
-
-fuzzy_left_1<-fuzzy_left_1%>%
-  filter(!is.na(CENSUS_ID.x)| !is.na(CENSUS_ID.y))%>%
-  arrange(state_c, issuer_long_name_c, Issuer)
-
-write.csv(fuzzy_left_1, "Data/fuzzy_left_1.csv", row.names = FALSE)
-```
-
 ```{r after handpicking}
 fuzzy_left_1_pkd <- read_csv("Data/fuzzy_left_1_pkd.csv", trim_ws = FALSE)
-names(fuzzy_left_1_pkd)
 
 fuzzy_left_1_pkd_clean <-fuzzy_left_1_pkd%>%
   mutate(NAME = (
@@ -1274,14 +1078,10 @@ fuzzy_left_1_pkd_clean <-fuzzy_left_1_pkd%>%
   rename(COUNTY_AREA_NAME = COUNTY_AREA_NAME.y)%>%
   select(c(state_c, issuer_long_name_c, Issuer, LEAID, CENSUS_ID, NAME, COUNTY_AREA_NAME, CITY, type))
 
-fuzzy_left_1_pkd_clean%>%
-  distinct(state_c, issuer_long_name_c)
 
 fuzzy_left_1_leftover<-bond_SDnames_nobp_1_leftover%>%
   anti_join(fuzzy_left_1_pkd_clean%>%distinct(state_c, issuer_long_name_c), by = c("state_c", "issuer_long_name_c"))
 
-issuernames<-fuzzy_left_1_leftover%>%
-  pull(issuer_long_name_c)
 
 fuzzy_left_1_leftover<-fuzzy_left_1_leftover%>%
   mutate(LEAID =
@@ -1299,26 +1099,14 @@ fuzzy_left_1_leftover<-fuzzy_left_1_leftover%>%
 fuzzy_left_1_all <- rbindlist(list(fuzzy_left_1_pkd_clean, fuzzy_left_1_leftover), fill = TRUE)
 ```
 ```{r fuzzy_left_1_all->completed3}
-fuzzy_left_1_all%>%
-  anti_join(bond_SDnames_nobp_1_leftover%>%distinct(state_c, issuer_long_name_c), by = c("state_c", "issuer_long_name_c")) #all are there
 
 completed3 <- rbindlist(list(completed2, fuzzy_left_1_all), fill = TRUE)
 
-completed3%>%
-  distinct(state_c, issuer_long_name_c, Issuer) #all 2,489 cases are unique
 
-saveRDS(completed3, file = "Data/completed3.rds")
 ```
 
 ```{r 3. filtering bond_SDnames_nobp_2_diff}
 
-# 2) bond_SDnames_nobp_2_diff: issuer_long_first != Issuer_first
-bond_SDnames_nobp_2_diff <-bond_SDnames_nobp_2_leftover%>%
-  select(state_c, issuer_long_name_c, Issuer_name_full)%>%
-  mutate(issuer_long_first = word(tolower(issuer_long_name_c), 1),
-         Issuer_first = word(tolower(Issuer_name_full), 1)
-         )%>%
-  filter(issuer_long_first != Issuer_first) #826
 
 # DIVIDE DATA
 # 2-1-1) issuer_long_name_c != Issuer_name_full & matched with Govt_Units_2017_SD_lowername & matched with "issuer_long_first" & matched 1:1 #468
@@ -1327,110 +1115,6 @@ bond_SDnames_nobp_2_diff <-bond_SDnames_nobp_2_leftover%>%
 # 2-2-2) issuer_long_name_c != Issuer_name_full & matched with Govt_Units_2017_SD_lowername & not matched with "issuer_long_first" but matched with "Issuer_first"  & matched 1:n #259
 # 2-3) issuer_long_name_c != Issuer_name_full & not matched with Govt_Units_2017_SD_lowername & not matched with "issuer_long_first" and not matched with "Issuer_first" #137
 
-# 2-1-1) issuer_long_name_c != Issuer_name_full & matched with Govt_Units_2017_SD_lowername & matched with "issuer_long_first" & matched 1:1
-bond_SDnames_nobp_2_diff_long_11 <-bond_SDnames_nobp_2_diff%>%
-  inner_join(Govt_Units_2017_SD_lowername, by = c("state_c"="STATE_AB", "issuer_long_first" = "NAME_first"))%>%
-  group_by(state_c, issuer_long_name_c, Issuer_name_full)%>%
-  mutate(n=n())%>%
-  filter(n==1)%>%
-  ungroup()%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full) #468
-
-# 2-1-2) issuer_long_name_c != Issuer_name_full & matched with Govt_Units_2017_SD_lowername & matched with "issuer_long_first" & matched 1:n
-bond_SDnames_nobp_2_diff_long_1n <-bond_SDnames_nobp_2_diff%>%
-  inner_join(Govt_Units_2017_SD_lowername, by = c("state_c"="STATE_AB", "issuer_long_first" = "NAME_first"))%>%
-  group_by(state_c, issuer_long_name_c, Issuer_name_full)%>%
-  mutate(n=n())%>%
-  filter(n>1)%>%
-  ungroup()%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full) #693
-
-# 2-2-1) issuer_long_name_c != Issuer_name_full & matched with Govt_Units_2017_SD_lowername & not matched with "issuer_long_first" but matched with "Issuer_first" & matched 1:1
-bond_SDnames_nobp_2_diff_Issuer_11 <-bond_SDnames_nobp_2_diff%>%
-  anti_join(Govt_Units_2017_SD_lowername%>%select(c("STATE_AB", "NAME_first")), by = c("state_c"="STATE_AB", "issuer_long_first" = "NAME_first"))%>%
-  inner_join(Govt_Units_2017_SD_lowername, by = c("state_c"="STATE_AB", "Issuer_first" = "NAME_first"))%>%
-  group_by(state_c, issuer_long_name_c, Issuer_name_full)%>%
-  mutate(n=n())%>%
-  filter(n==1)%>%
-  ungroup()%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full) #71
-
-# 2-2-2) issuer_long_name_c != Issuer_name_full & matched with Govt_Units_2017_SD_lowername & not matched with "issuer_long_first" but matched with "Issuer_first"  & matched 1:n
-bond_SDnames_nobp_2_diff_Issuer_1n <-bond_SDnames_nobp_2_diff%>%
-  anti_join(Govt_Units_2017_SD_lowername%>%select(c("STATE_AB", "NAME_first")), by = c("state_c"="STATE_AB", "issuer_long_first" = "NAME_first"))%>%
-  inner_join(Govt_Units_2017_SD_lowername, by = c("state_c"="STATE_AB", "Issuer_first" = "NAME_first"))%>%
-  group_by(state_c, issuer_long_name_c, Issuer_name_full)%>%
-  mutate(n=n())%>%
-  filter(n>1)%>%
-  ungroup()%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full) #259
-
-# 2-3) issuer_long_name_c != Issuer_name_full & not matched with Govt_Units_2017_SD_lowername & not matched with "issuer_long_first" and not matched with "Issuer_first"
-bond_SDnames_nobp_2_diff_unmatched <- bond_SDnames_nobp_2_diff%>%
-  anti_join(Govt_Units_2017_SD_lowername%>%select(c("STATE_AB", "NAME_first")), by = c("state_c"="STATE_AB", "issuer_long_first" = "NAME_first"))%>%
-  anti_join(Govt_Units_2017_SD_lowername%>%select(c("STATE_AB", "NAME_first")), by = c("state_c"="STATE_AB", "Issuer_first" = "NAME_first"))%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full) # 137
-
-# step 1. check 2-1-1) check whether or not correct, if not correct, handpick
-diff_long_11_pkd <- read_csv("Data/diff_long_11_pkd.csv", 
-                             col_types = cols(
-                               CENSUS_ID = col_skip(),
-                               NAME = col_skip(), COUNTY_AREA_NAME = col_skip(),  CITY = col_skip(), type = col_skip(), n = col_skip()), 
-                             trim_ws = FALSE)
-
-diff_long_11_joined <- diff_long_11_pkd%>%
-  left_join(Govt_Units_2017_SD, by = c("state_c"="STATE_AB", "LEAID"))
-
-# step 2. check 2-1-2) pick only one district that is correct, if all are not correct, handpick
-diff_long_1n_pkd <- read_csv("Data/diff_long_1n_pkd.csv", 
-                             col_types = cols(
-                               CENSUS_ID = col_skip()
-                               ),
-                             trim_ws = FALSE)
-
-diff_long_1n_joined <- diff_long_1n_pkd%>%
-  mutate(LEAID = str_pad(LEAID, width = 7, pad = "0"))%>%
-  left_join(Govt_Units_2017_SD, by = c("state_c"="STATE_AB", "LEAID"))
-
-# step 3. check 2-2-1) check whether or not correct, if not correct, delete the row
-diff_Issuer_11_pkd <- read_csv("Data/diff_Issuer_11_pkd.csv", 
-                             # col_types = cols(
-                             #   CENSUS_ID = col_skip()
-                             #   ),
-                             trim_ws = FALSE)
-
-diff_Issuer_11_joined<-diff_Issuer_11_pkd%>%
-  # distinct(state_c, issuer_long_name_c)%>%
-  mutate(LEAID = str_pad(LEAID, width = 7, pad = "0"))%>%
-  left_join(Govt_Units_2017_SD%>%select(c(STATE_AB, LEAID, CENSUS_ID)), by = c("state_c"="STATE_AB", "LEAID"))%>%
-  mutate(
-    CENSUS_ID = case_when(
-      is.na(CENSUS_ID.x) ~ CENSUS_ID.y,
-      TRUE ~ CENSUS_ID.x
-      )
-         )%>%
-  select(-c(CENSUS_ID.x, CENSUS_ID.y))%>%
-  left_join(Govt_Units_2017_SD%>%select(-LEAID), by = c("state_c"="STATE_AB", "CENSUS_ID"))
-
-# step 4. check 2-2-2) pick only one district that is correct, if all are not correct, if not correct, delete the row
-diff_Issuer_1n_pkd <- read_csv("Data/diff_Issuer_1n_pkd.csv", 
-                             col_types = cols(
-                               CENSUS_ID = col_skip()
-                               ),
-                             trim_ws = FALSE)
-
-diff_Issuer_1n_joined<-diff_Issuer_1n_pkd%>%
-  mutate(LEAID = str_pad(LEAID, width = 7, pad = "0"))%>%
-  left_join(Govt_Units_2017_SD, by = c("state_c"="STATE_AB", "LEAID"))
-
-# step 5. bond_SDnames_nobp_2_diff leftover check
-diff_joined <- rbindlist(list(diff_long_11_joined, diff_long_1n_joined, diff_Issuer_11_joined, diff_Issuer_1n_joined), fill = TRUE)
-
-diff_joined %>%
-  distinct(state_c, issuer_long_name_c) #all are unique rows
-
-bond_SDnames_nobp_2_diff_lo <-bond_SDnames_nobp_2_diff%>%
-  anti_join(diff_joined%>%select(state_c, issuer_long_name_c), by=c("state_c", "issuer_long_name_c"))
 
 # AZ: # + (name) 
 # CO: (name at first) + #
@@ -1450,23 +1134,6 @@ bond_SDnames_nobp_2_diff_lo <-bond_SDnames_nobp_2_diff%>%
 # TX:  "-"
 # WA: # + (name)
 
-# (1) remove "-"
-bond_SDnames_nobp_2_diff_lo_clean <-bond_SDnames_nobp_2_diff_lo%>%
-  select(-c(issuer_long_first, Issuer_first))%>%
-  mutate(
-    # Replace all punctuation with a space " "
-    issuer_long_name_c_nopun = str_replace_all(issuer_long_name_c, "[[:punct:]]", " "),
-    Issuer_name_full_nopun = str_replace_all(issuer_long_name_c, "[[:punct:]]", " "),
-    # extract the first word 'contain' digits
-    num_sd = str_extract(Issuer_name_full, "\\w*\\d+\\w*"),
-    # the part after the first digits
-    after_num = str_squish(str_replace(Issuer_name_full, ".*?\\w*\\d+\\w*\\s*", "")),
-    after_num = str_squish(str_replace(after_num, "of", "")),
-    # potentially county names
-    before_county = str_squish(str_extract(after_num, regex("^.*?(?=\\s*(county|counties))", ignore_case = TRUE))),
-    after_county = str_squish(str_replace(after_num, regex(".*?(county|counties)\\s*", ignore_case = TRUE), ""))
-  )%>%
-  mutate(across(c(num_sd, after_num, before_county, after_county), ~ na_if(., "")))
 
 Govt_Units_2017_SD_lowername_num <-Govt_Units_2017_SD_lowername%>%
   mutate(
@@ -1477,28 +1144,12 @@ Govt_Units_2017_SD_lowername_num <-Govt_Units_2017_SD_lowername%>%
     num_sd = na_if(num_sd, "")
   )
   
-bond_SDnames_nobp_2_diff_num_matched<-bond_SDnames_nobp_2_diff_lo_clean%>%
-  filter(!is.na(num_sd))%>%
-  inner_join(Govt_Units_2017_SD_lowername_num%>%filter(!is.na(num_sd)), by = c("state_c"="STATE_AB", "num_sd"))%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full)
 
-write.csv(bond_SDnames_nobp_2_diff_num_matched, "Data/diff_num_matched.csv", row.names = FALSE)
-
-#after checking
-diff_num_matched_pkd <- read_csv("Data/diff_num_matched_pkd.csv", 
-                             trim_ws = FALSE)
-diff_num_matched_pkd<-diff_num_matched_pkd[1:4]
-
-diff_num_matched_joined <- diff_num_matched_pkd%>%
-  mutate(LEAID = str_pad(LEAID, width = 7, pad = "0"))%>%
-  left_join(Govt_Units_2017_SD, by = c("state_c"="STATE_AB", "LEAID"))
 ```
 
 ```{r w diff_matched -> completed4}
 #matched diff_matched <- rbindlist(list(diff_joined, diff_num_matched_joined), fill = TRUE)
 
-diff_matched%>%
-  distinct(state_c, issuer_long_name_c) #unique
 
 diff_matched <- diff_matched%>%
   left_join(bond_SDnames_nobp_2_leftover%>%select(c("state_c", "issuer_long_name_c", "Issuer")), by = c("state_c", "issuer_long_name_c"))%>%
@@ -1506,14 +1157,9 @@ diff_matched <- diff_matched%>%
 
 completed4 <- rbindlist(list(completed3, diff_matched), fill = TRUE)
 
-completed4%>%
-  distinct(state_c, issuer_long_name_c, Issuer) #all 3,285 are unique
 
 saveRDS(completed4, file = "Data/completed4.rds")
 
-# the leftover from bond_SDnames_nobp_2_diff
-bond_SDnames_nobp_2_diff_lo2 <-bond_SDnames_nobp_2_diff%>%
-  anti_join(diff_matched%>%select(state_c, issuer_long_name_c), by=c("state_c", "issuer_long_name_c")) #30
 ```
 
 ```{r 4. filtering bond_SDnames_nobp_2_same}
@@ -1546,15 +1192,6 @@ bond_SDnames_nobp_2_same_clean <-bond_SDnames_nobp_2_same%>%
   )%>%
   mutate(across(c(num_sd, after_num, before_county, after_county), ~ na_if(., "")))
 
-# 2) matching
-# 2-1) match with same numbers & same county name
-bond_SDnames_nobp_2_same_num_matched <- bond_SDnames_nobp_2_same_clean%>%
-  filter(!is.na(num_sd))%>%
-  inner_join(Govt_Units_2017_SD_lowername_num%>%filter(!is.na(num_sd)), by = c("state_c"="STATE_AB", "num_sd"))%>%
-  filter(tolower(COUNTY_AREA_NAME) == tolower(before_county))%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full)
-
-write.csv(bond_SDnames_nobp_2_same_num_matched, "Data/bond_SDnames_nobp_2_same_num_matched.csv", row.names = FALSE)
 
 ### after handpicking
 bond_SDnames_nobp_2_same_num_matched_pkd <- read_csv("Data/bond_SDnames_nobp_2_same_num_matched_pkd.csv", 
@@ -1565,16 +1202,6 @@ same_num_matched_joined<-bond_SDnames_nobp_2_same_num_matched_pkd%>%
   left_join(Govt_Units_2017_SD%>%select(-LEAID), by = c("state_c"="STATE_AB", "CENSUS_ID"))%>%
   filter(!(issuer_long_name_c=="RAVALLI CNTY MONTANA K-12 SCH DIST NO 3" & CITY != "HAMILTON")) # missed this
 
-# 2-2) matched with the same first words & same county name
-bond_SDnames_nobp_2_same_lo <-bond_SDnames_nobp_2_same_clean%>%
-  anti_join(same_num_matched_joined%>%select(state_c, issuer_long_name_c), by = c("state_c", "issuer_long_name_c"))
-
-same_1word_matched<-bond_SDnames_nobp_2_same_lo%>%
-  inner_join(Govt_Units_2017_SD_lowername, by = c("state_c"="STATE_AB", "issuer_long_first" = "NAME_first"))%>%
-  filter(tolower(COUNTY_AREA_NAME) == tolower(before_county))%>%
-  arrange(state_c, issuer_long_name_c, Issuer_name_full)
-
-write.csv(same_1word_matched, "Data/same_1word_matched.csv", row.names = FALSE)
 
 #after checking
 same_1word_pkd <- read_csv("Data/same_1word_pkd.csv",                              
@@ -1588,12 +1215,9 @@ same_1word_joined<-same_1word_pkd%>%
   left_join(Govt_Units_2017_SD, by = c("state_c"="STATE_AB", "LEAID"))
 
 same_matched_sofar <- rbindlist(list(same_num_matched_joined, same_1word_joined), fill = TRUE)
-same_matched_sofar%>%distinct(state_c, issuer_long_name_c)
 ```
 
 ```{r cleaning matching columns}
-### I need to hone the matching columns better i think
-table(Govt_Units_2017_SD_lowername_num$num_sd)
 
 roman_and_names <- c(
   "i" = "1", "ii" = "2", "iii" = "3", "iv" = "4", "v" = "5",
@@ -1736,7 +1360,6 @@ bond_SDnames_nobp_2_same_matchingvars<-bond_SDnames_nobp_2_same_clean%>%
     )%>%
   select(-c(num_sd1:before_county2.w2))
 
-skimr::skim(bond_SDnames_nobp_2_same_matchingvars)  
 
 bond_SDnames_nobp_2_same_matchingvars<-bond_SDnames_nobp_2_same_matchingvars%>%
   mutate(
@@ -1793,8 +1416,6 @@ Govt_Units_2017_SD_matchingvars <- Govt_Units_2017_SD_lowername_num%>%
 ```
 
 ```{r try with new matching vars}
-bond_SDnames_nobp_2_same_matchingvars
-Govt_Units_2017_SD_matchingvars
 
 bond_SDnames_nobp_2_same_lo2 <-bond_SDnames_nobp_2_same_matchingvars%>%
   anti_join(same_matched_sofar%>%select(state_c, issuer_long_name_c), by=c("state_c", "issuer_long_name_c"))
@@ -1809,7 +1430,6 @@ temp_matched<-bond_SDnames_nobp_2_same_lo2%>%
   filter(tolower(before_county.w1) == tolower(COUNTY_AREA_NAME))%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-write.csv(temp_matched, "Data/temp_matched.csv", row.names = FALSE)
 
 #after screening
 temp_matched_pkd <- read_csv("Data/temp_matched_pkd.csv",           ,
@@ -1856,7 +1476,6 @@ temp_matched<-bond_SDnames_nobp_2_same_lo2 %>%
   select(state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY, everything())%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-write.csv(temp_matched, "Data/temp_matched.csv", row.names = FALSE)
 
 #after screening
 temp_matched_pkd <- read_csv("Data/temp_matched_pkd.csv",
@@ -1890,7 +1509,6 @@ temp_matched2<-bond_SDnames_nobp_2_same_lo2 %>%
   select(LEAID, CENSUS_ID, state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY)%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-write.csv(temp_matched2, "Data/temp_matched2.csv", row.names = FALSE)
 
 #after screening
 temp_matched2_pkd <- read_csv("Data/temp_matched2_pkd.csv",
@@ -1917,7 +1535,6 @@ temp_matched2<-bond_SDnames_nobp_2_same_lo2 %>%
 
 temp_matched2_pkd<-temp_matched2[-c(8, 9, 17:21, 26, 27, 29), ]
 
-temp_matched2_pkd%>%filter(is.na(LEAID))
 
 temp_matched2_joined <-temp_matched2_pkd%>%
   select(LEAID, state_c, issuer_long_name_c, Issuer)%>%
@@ -1941,7 +1558,6 @@ temp_matched2<-bond_SDnames_nobp_2_same_lo2 %>%
 
 temp_matched2_pkd<-temp_matched2
 
-temp_matched2_pkd%>%filter(is.na(LEAID))
 
 temp_matched2_joined <-temp_matched2_pkd%>%
   select(CENSUS_ID, state_c, issuer_long_name_c, Issuer)%>%
@@ -1964,7 +1580,6 @@ temp_matched3<-bond_SDnames_nobp_2_same_lo2 %>%
   select(LEAID, CENSUS_ID, state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY)%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-temp_matched3 # no match
 
 # 3-2) same state, names (after_num.w2== NAME_first2),counties(before_county.w1 == COUNTY_AREA_NAME)
 temp_matched3<-bond_SDnames_nobp_2_same_lo2 %>%
@@ -1979,10 +1594,8 @@ temp_matched3<-bond_SDnames_nobp_2_same_lo2 %>%
   select(LEAID, CENSUS_ID, state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY)%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-temp_matched3 # no match
 temp_matched3_pkd<-temp_matched3
 
-temp_matched2_pkd%>%filter(is.na(LEAID))
 
 temp_matched3_joined <-temp_matched3_pkd%>%
   select(CENSUS_ID, state_c, issuer_long_name_c, Issuer)%>%
@@ -2003,7 +1616,6 @@ temp_matched3<-bond_SDnames_nobp_2_same_lo2 %>%
   select(LEAID, CENSUS_ID, state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY)%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-temp_matched3 #no match
 
 # 3-4) same state, names (after_num.w2== NAME_first2),counties(before_county.w2 == COUNTY_AREA_NAME)
 temp_matched3<-bond_SDnames_nobp_2_same_lo2 %>%
@@ -2018,10 +1630,8 @@ temp_matched3<-bond_SDnames_nobp_2_same_lo2 %>%
   select(LEAID, CENSUS_ID, state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY)%>%
   arrange(state_c, issuer_long_name_c, Issuer)
 
-temp_matched3
 temp_matched3_pkd<-temp_matched3
 
-temp_matched3_pkd%>%filter(is.na(LEAID))
 
 temp_matched3_joined <-temp_matched3_pkd%>%
   select(CENSUS_ID, state_c, issuer_long_name_c, Issuer)%>%
@@ -2031,13 +1641,9 @@ same_new_matched_sofar <- rbindlist(list(same_new_matched_sofar, temp_matched3_j
 ```
 
 ```{r completed4 - mistakenely saved it as completed4...}
-same_new_matched_sofar%>%
-  distinct(state_c, issuer_long_name_c) #unique
 
 completed5 <- rbindlist(list(completed4, same_new_matched_sofar), fill = TRUE)
 
-completed5%>%
-  distinct(state_c, issuer_long_name_c, Issuer) #all 3762 are unique
 
 saveRDS(completed5, file = "Data/completed4.rds")
 ```
@@ -2199,78 +1805,7 @@ library(fuzzyjoin)
 bond_SDnames_lo_matchingvars <- readRDS("G:/My Drive/Research/Data/Borrowing/Data/bond_SDnames_lo_matchingvars.rds")
 Govt_Units_2017_SD_matchingvars2 <- readRDS("G:/My Drive/Research/Data/Borrowing/Data/Govt_Units_2017_SD_matchingvars2.rds")
 
-# 1) jw
-fuzzy_jw1 <-bond_SDnames_lo_matchingvars %>% #3325 obs
-  slice(1:1000)%>%
-  stringdist_left_join(
-  Govt_Units_2017_SD_matchingvars2,
-  by = c("issuer_long_name_c_num_clean" = "NAME_nobq_county_city"),
-  method = "jw",
-  max_dist = 0.3,
-  distance_col = "dist",
-  ignore_case = TRUE,
-  ) %>%
-  filter(state_c == STATE_AB)%>%
-  select(state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY, LEAID, CENSUS_ID, dist)%>%
-  group_by(state_c, issuer_long_name_c)%>%
-  slice_min(dist, n = 1, with_ties = FALSE) %>%
-  ungroup()
 
-write.csv(fuzzy_jw1, "Data/fuzzy_jw1.csv", row.names = FALSE)
-
-fuzzy_jw2 <-bond_SDnames_lo_matchingvars %>% #3325 obs
-  slice(1001:2000)%>%
-  stringdist_left_join(
-  Govt_Units_2017_SD_matchingvars2,
-  by = c("issuer_long_name_c_num_clean" = "NAME_nobq_county_city"),
-  method = "jw",
-  max_dist = 0.3,
-  distance_col = "dist",
-  ignore_case = TRUE,
-  ) %>%
-  filter(state_c == STATE_AB)%>%
-  select(state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY, LEAID, CENSUS_ID, dist)%>%
-  group_by(state_c, issuer_long_name_c)%>%
-  slice_min(dist, n = 1, with_ties = FALSE) %>%
-  ungroup()
-
-write.csv(fuzzy_jw2, "Data/fuzzy_jw2.csv", row.names = FALSE)
-
-fuzzy_jw3 <-bond_SDnames_lo_matchingvars %>% #3325 obs
-  slice(2001:3000)%>%
-  stringdist_left_join(
-  Govt_Units_2017_SD_matchingvars2,
-  by = c("issuer_long_name_c_num_clean" = "NAME_nobq_county_city"),
-  method = "jw",
-  max_dist = 0.3,
-  distance_col = "dist",
-  ignore_case = TRUE,
-  ) %>%
-  filter(state_c == STATE_AB)%>%
-  select(state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY, LEAID, CENSUS_ID, dist)%>%
-  group_by(state_c, issuer_long_name_c)%>%
-  slice_min(dist, n = 1, with_ties = FALSE) %>%
-  ungroup()
-
-write.csv(fuzzy_jw3, "Data/fuzzy_jw3.csv", row.names = FALSE)
-
-fuzzy_jw4 <-bond_SDnames_lo_matchingvars %>% #3325 obs
-  slice(3001:3325)%>%
-  stringdist_left_join(
-  Govt_Units_2017_SD_matchingvars2,
-  by = c("issuer_long_name_c_num_clean" = "NAME_nobq_county_city"),
-  method = "jw",
-  max_dist = 0.3,
-  distance_col = "dist",
-  ignore_case = TRUE,
-  ) %>%
-  filter(state_c == STATE_AB)%>%
-  select(state_c, issuer_long_name_c, Issuer, NAME, COUNTY_AREA_NAME, CITY, LEAID, CENSUS_ID, dist)%>%
-  group_by(state_c, issuer_long_name_c)%>%
-  slice_min(dist, n = 1, with_ties = FALSE) %>%
-  ungroup()
-
-write.csv(fuzzy_jw4, "Data/fuzzy_jw4.csv", row.names = FALSE)
 ```
 
 ```{r after screening}
@@ -2316,15 +1851,10 @@ fuzzy_matched_sofar <- rbindlist(list(fuzzy_jw1_pkd, fuzzy_jw2_pkd, fuzzy_jw3_pk
 
 ```{r completed5}
 completed4 <-readRDS("Data/completed4.rds")
-completed4
 
-fuzzy_matched_sofar%>%
-  distinct(state_c, issuer_long_name_c) #unique
 
 completed5 <- rbindlist(list(completed4, fuzzy_matched_sofar), fill = TRUE)
 
-completed5%>%
-  distinct(state_c, issuer_long_name_c, Issuer) #all 6090 are unique
 
 saveRDS(completed5, file = "Data/completed5.rds")
 ```
@@ -2332,11 +1862,6 @@ saveRDS(completed5, file = "Data/completed5.rds")
 ```{r final leftover}
 common_LT_bond_SDnames <- readRDS("G:/My Drive/Research/Data/Borrowing/Data/common_LT_bond_SDnames.rds")
 
-bond_SDnames_lo_final<-common_LT_bond_SDnames%>%
-  anti_join(completed5%>%select(state_c, issuer_long_name_c, Issuer), by=c("state_c", "issuer_long_name_c", "Issuer")) #997
-
-write.csv(bond_SDnames_lo_final, "Data/bond_SDnames_lo_final.csv", row.names = FALSE)
-write.csv(Govt_Units_2017_SD, "Data/Govt_Units_2017_SD.csv", row.names = FALSE)
 
 #1. Ask AIs that i need to find bond_SDnames_lo_final's (LEAID, CENSUSID, NAME) from Govt_Units_2017_SD file and join them to bond_SDnames_lo_final (leave the low empty if you did not find one from Govt_Units_2017_SD file) 
 #2-1. Check the list myself, 
@@ -2348,36 +1873,16 @@ bond_SDnames_matched_ai_pkd <- read_csv("Data/bond_SDnames_matched_ai_pkd.csv", 
   select(state_c, issuer_long_name_c, Issuer, CENSUS_ID)%>%
   left_join(Govt_Units_2017_SD, by = c("state_c"="STATE_AB", "CENSUS_ID")) #864
 
-bond_SDnames_lo_final_final<-bond_SDnames_lo_final%>%
-  anti_join(bond_SDnames_matched_ai_pkd%>%select(state_c, issuer_long_name_c, Issuer), by=c("state_c", "issuer_long_name_c", "Issuer")) #133
 
 #3 join from #2 with their cusip_9
 
-bond_SDnames_lo_final_final_cusip<-bond_SDnames_lo_final_final%>%
-  left_join(
-    common_LT_bond_SDonly%>%
-      group_by(state_c, issuer_long_name_c, Issuer)%>%
-      slice(1)%>%
-      ungroup()%>%
-      select(state_c, issuer_long_name_c, Issuer, cusip_c, Address_Bid_To),
-    by= c("state_c", "issuer_long_name_c", "Issuer")
-    )%>%
-  mutate(
-    Address_Bid_To = if_else(
-      Address_Bid_To %in% c("Electronic bids via Parity", "electronic bids via Parity"),
-      NA_character_,
-      Address_Bid_To
-    )
-  )
 
-write.csv(bond_SDnames_lo_final_final_cusip, "Data/bond_SDnames_lo_final_final_cusip.csv", row.names = FALSE)
 #3. As AIs that go to the Emma, search the issuer names based on cusip_9 and find their LEAID or CENSUSID
 ```
 
 ```{r NCES school district list}
 NCES_SD_1119 <- read_csv("Data/SD_list_NCES1119.csv")
 NCES_SD_1119[NCES_SD_1119 == "†"] <- NA
-names(NCES_SD_1119)
 
 NCES_SD_1119_cleaned<-NCES_SD_1119 %>%
   mutate(
@@ -2401,11 +1906,8 @@ NCES_SD_1119_cleaned<-NCES_SD_1119 %>%
   filter(type %in% c("1-regular local school district that is not a component of a supervisory union", "2-local school district that is a component of a supervisory union", "3-supervisory union administrative center (or county superintendent's office serving the same purpose)"))%>%
   arrange(state_c, county, city)
 
-table(NCES_SD_1119_cleaned$type)
-NCES_SD_1119_cleaned
 
 saveRDS(NCES_SD_1119_cleaned, file = "Data/NCES_SD_1119_cleaned.rds")
-write.csv(NCES_SD_1119_cleaned, "Data/NCES_SD_1119_cleaned.csv", row.names = FALSE)
 ```
 
 ```{r completed6}
@@ -2415,31 +1917,19 @@ bond_unmatched_nces_matched <- read_csv("Data/bond_unmatched_nces_matched.csv",
   select(state_c, issuer_long_name_c, Issuer, LEAID)%>%
   left_join(NCES_SD_1119_cleaned, by = c("state_c", "LEAID")) #102
 
-common_LT_bond_SDnames%>%
-  anti_join(completed5%>%select(state_c, issuer_long_name_c, Issuer), by=c("state_c", "issuer_long_name_c", "Issuer")) #997
-
 
 completed5 <-readRDS("Data/completed5.rds")
-completed4
 
-names(bond_SDnames_matched_ai_pkd)
-names(bond_unmatched_nces_matched)
 
 ai_matched_sofar<-rbindlist(list(bond_SDnames_matched_ai_pkd%>%select(state_c, issuer_long_name_c, Issuer, CENSUS_ID, LEAID, type), bond_unmatched_nces_matched%>%select(state_c, issuer_long_name_c, Issuer, LEAID, type)), fill=TRUE) #966, unique
 
 completed6 <- rbindlist(list(completed5, ai_matched_sofar), fill = TRUE)
 
-completed6%>%
-  distinct(state_c, issuer_long_name_c, Issuer) #all 7056 are unique
 
 #there are school districts with no LEAID
 completed6_1<-completed6%>%
   anti_join(completed6%>%filter(is.na(LEAID))%>%select(state_c, issuer_long_name_c, Issuer), by=c("state_c", "issuer_long_name_c", "Issuer"))
 
-completed6_leaid_na<-completed6%>%
-  filter(is.na(LEAID))#there are 49 cases without LEAID
-
-write.csv(completed6_leaid_na, "Data/completed6_leaid_na.csv", row.names = FALSE)
 
 #after manually find LEAID
 completed6_leaid_filled <- read_csv("Data/completed6_leaid_filled.csv", 
@@ -2448,19 +1938,12 @@ completed6_leaid_filled <- read_csv("Data/completed6_leaid_filled.csv",
 
 completed6 <- rbindlist(list(completed6_1, completed6_leaid_filled), fill = TRUE)
             
-saveRDS(completed6, file = "Data/completed6.rds")
-
 
 ```
 
 
 ```{r final check, completed7}
-# 1) exclude all Intermediate School District (ISD) is a regional educational service agency, e.g, Intermediate School District (ISD) is a regional educational service agency, VOCATIONAL TECHNICAL CAREER -excluded 
-# some states should be excluded, See Gov_Unit document: # (1)In the District of Columbia and in 4 states [Alaska, Hawaii, Maryland, and North Carolina], there are no independent school districts; source: "Education Demographic and Geographic Estimates (EDGE) Program   2012 Census of Governments,  State Descriptions: School District Governments and Public School Systems"
-common_LT_bond_SDnames%>%
-  anti_join(completed6%>%select(state_c, issuer_long_name_c, Issuer), by=c("state_c", "issuer_long_name_c", "Issuer")) # 31 final cases (excluded)
 
-table(completed6$state_c) # DC, Alaska, Hawaii, Maryland, and North Carolina are not here
 
 # 2) California(CA) /Montana (MT), some Arizona (AZ)or others has several ELEM, HIGH, middle(?) school districts with same names -
 ## ask ai there's the school district with same name in the same county and states 
@@ -2476,8 +1959,6 @@ district_pairs<-district_pairs%>%
          dist_type = Type,
          base = "Matched Base Name")
 
-names(district_pairs)
-names(nces_elem_high_pairs)
 
 district_samenames <- rbindlist(list(district_pairs, nces_elem_high_pairs%>%select(-type))
                                 , fill = TRUE)%>%
@@ -2524,10 +2005,6 @@ completed7 <- rbindlist(
             
 saveRDS(completed7, file = "Data/completed7.rds")
 
-completed7%>%
-  filter(
-    grepl(" vocational| tech| career", issuer_long_name_c, ignore.case = TRUE)
-  )
 
 ```
 
@@ -2536,40 +2013,6 @@ completed7%>%
 completed7<-readRDS("Data/completed7.rds")
 common_LT_bond_SDonly <- readRDS("G:/My Drive/Research/Data/Borrowing/Data/common_LT_bond_SDonly.rds")
 
-multipleissuer<-completed7%>%
-  group_by(state_c, issuer_long_name_c)%>%
-  filter(n()>1)%>%
-  ungroup()%>%
-  mutate(issuer_long_name_c_squish = str_squish(issuer_long_name_c),
-         Issuer_squish = str_squish(Issuer))
-
-common_LT_bond_SDonly_issueid <- common_LT_bond_SDonly%>%
-  group_by(issue_id_l)%>%
-  slice(1)%>%
-  distinct(issue_id_l, cusip_c, state_c, issuer_long_name_c, Issuer)%>%
-  ungroup()%>%
-  filter(
-    !grepl(" INTER| ISD", issuer_long_name_c, ignore.case = TRUE),
-    !grepl(" Intermediate", Issuer, ignore.case = TRUE),
-    !(issuer_long_name_c %in% c("CROSS CNTY ARK SCH DIST NO 7 ", "DOUGLAS CNTY ORE SCH DIST NO 34 ELKTON", "UNION & BAKER CNTYS ORE SCH DIST NO 8J NORTH POWDER")),
-    !grepl(" vocational| tech| career", issuer_long_name_c, ignore.case = TRUE)
-           )
-
-completed7_squish<-completed7%>%
-  mutate(issuer_long_name_c_squish = str_squish(issuer_long_name_c),
-         Issuer_squish = str_squish(Issuer))
-
-common_LT_bond_SDonly_issueid%>%
-  mutate(issuer_long_name_c_squish = str_squish(issuer_long_name_c),
-         Issuer_squish = str_squish(Issuer))%>%
-  anti_join(multipleissuer%>%select(c(state_c, issuer_long_name_c_squish)), by=c("state_c", "issuer_long_name_c_squish"))%>%
-  left_join(completed7_squish, by=c("state_c", "issuer_long_name_c_squish"))%>%
-  filter(is.na(LEAID))%>%
-  arrange(state_c, issue_id_l)
-  
-final_check<-completed7%>%
-  left_join(NCES_SD_1119_cleaned, by = c("state_c", "LEAID"))%>%
-  left_join(Govt_Units_2017_SD%>%select(LEAID, NAME, COUNTY_AREA_NAME, CITY, type), by = "LEAID")
 
 # write.csv(final_check, "Data/final_check.csv", row.names = FALSE)
 
@@ -2603,23 +2046,6 @@ bond_LEAID_joined <-completed7%>%
   )%>%
   select(-LEAID_new)
 
-# 1. remove  Intermediate School District
-bond_LEAID_joined7%>%
-  mutate(LEAID = case_when
-         (
-         
-           TRUE ~ LEAID
-         )
-         )
-
-# check those again
-sameLEAID<-bond_LEAID_joined%>%
-  group_by(LEAID)%>%
-  filter(n()>1)%>%
-  ungroup()%>%
-  arrange(LEAID)
-
-write.csv(sameLEAID, "Data/sameLEAID.csv", row.names = FALSE)
 
 saveRDS(bond_LEAID_joined, file = "cleaned/bond_LEAID_joined.rds")
 ```
@@ -2628,12 +2054,6 @@ saveRDS(bond_LEAID_joined, file = "cleaned/bond_LEAID_joined.rds")
 ```{r bond issuernames by issue}
 common_LT_bond_SDonly<-readRDS("Data/common_LT_bond_SDonly.rds")
 
-common_LT_bond_SDonly%>%
-  distinct(state_c, issue_id_l, issuer_long_name_c, Issuer)%>% #25,898 - several Issuer for issue_id_l
-  group_by(state_c, issue_id_l, issuer_long_name_c)%>%
-  filter(!(n()>1 & is.na(Issuer)))%>% #506 duplicates in Issuer & the duplicates are all NAs (253)
-  ungroup()%>%
-  arrange(state_c, issue_id_l, issuer_long_name_c)
   #26,461 = 26,714 - 253
   # group_by(state_c, issue_id_l, issuer_long_name_c)%>%
   # filter(n()>1) # all unique rows to state_c, issue_id_l, issuer_long_name_c (Issuer) combination
@@ -2666,55 +2086,9 @@ common_LT_bond_SD_Issue_LEAID <-common_LT_bond_SD_Issue%>%
   left_join(NCES_SD_1119_cleaned%>%select(LEAID:type), by=c("LEAID"))%>%
   arrange(state_c, issue_id_l,issuer_long_name_c)
 
-common_LT_bond_SD_Issue_LEAID%>%
-  distinct(issue_id_l, issuer_long_name_c) # 26,404 rows are unique to issue_id_l
 
-names(common_LT_bond_SD_Issue_LEAID)
-common_LT_bond_SD_Issue_LEAID
-
-write.csv(common_LT_bond_SD_Issue_LEAID, "C:/Users/Eun Joo Kwon/Downloads/common_LT_bond_SD_Issue_LEAID.csv", row.names = FALSE)
 ```
 
-```{r after claude rematch}
-bond_SD_matched <- read_csv("Data/bond_SD_matched.csv",
-                            col_types = cols(
-                                             orig_LEAID = col_character(), 
-                                             new_LEAID = col_character()),
-                            trim_ws = FALSE)
-
-bond_SD_matched<-bond_SD_matched%>% 
-  mutate(orig_LEAID = str_pad(orig_LEAID, width = 7, pad = "0"),
-         new_LEAID = str_pad(new_LEAID, width = 7, pad = "0")
-         )%>%# leading zeros were dropped during copy and paste
-  distinct()
-
-bond_SD_changed<-bond_SD_matched%>%
-  filter(status != "correct")%>%
-  distinct(state_c, issuer_long_name_c, Issuer, .keep_all = TRUE)%>%
-  left_join(NCES_SD_1119_cleaned%>%select(NAME, LEAID:city), by=c("orig_LEAID"="LEAID"))%>%
-  left_join(common_LT_bond_SDonly%>%
-              distinct(issue_id_l, .keep_all = TRUE)%>%
-              select(issue_id_l, cusip_c), 
-            by="issue_id_l")%>%
-  left_join(Govt_Units_2017_SD%>%
-              distinct(LEAID, NAME, COUNTY_AREA_NAME, CITY)%>%
-              filter(!is.na(LEAID)), by=c("orig_LEAID"="LEAID"))
-
-bond_SD_unchanged<-bond_SD_matched%>%
-  filter(status == "correct")%>%
-  distinct(state_c, issuer_long_name_c, Issuer, .keep_all = TRUE)%>%
-  left_join(NCES_SD_1119_cleaned%>%select(NAME, LEAID:city), by=c("orig_LEAID"="LEAID"))%>%
-  left_join(common_LT_bond_SDonly%>%
-              distinct(issue_id_l, .keep_all = TRUE)%>%
-              select(issue_id_l, cusip_c), 
-            by="issue_id_l")%>%
-  left_join(Govt_Units_2017_SD%>%
-              distinct(LEAID, NAME, COUNTY_AREA_NAME, CITY)%>%
-              filter(!is.na(LEAID)), by=c("orig_LEAID"="LEAID"))
-
-write.csv(bond_SD_changed, "C:/Users/Eun Joo Kwon/Downloads/bond_SD_changed.csv", row.names = FALSE) # inspect my self
-write.csv(bond_SD_unchanged, "C:/Users/Eun Joo Kwon/Downloads/bond_SD_unchanged.csv", row.names = FALSE) # asked Claude deep search again
-```
 
 ```{r after i checked}
 #handpicked
@@ -2739,16 +2113,6 @@ common_LT_bond_SD_Issue_LEAID1<-common_LT_bond_SD_Issue_LEAID%>%
   )%>%
   select(-c(county:type, new_LEAID, remove))
 
-common_LT_bond_SD_Issue_LEAID1
-
-#one last check for AI
-write.csv(common_LT_bond_SD_Issue_LEAID1, "C:/Users/Eun Joo Kwon/Downloads/common_LT_bond_SD_Issue_LEAID1.csv", row.names = FALSE)
-
-common_LT_bond_SDonly%>%
-  select(issue_id_l, cusip_c, issuer_long_name_c, Issuer)%>%
-  filter(issue_id_l %in% c("1528686", "1661205", "1627041", "1627042", "971509", "1212745", "991019", "1671245", "1537183", "1414162", "1188294", "1529958", "1572334", "938489", "1327342", "1368347", "935126", "1246783", "1275495", "1353132", "1328086", "1251022", "1021862"))%>%
-  group_by(issue_id_l)%>%
-  slice(1)
 
 common_LT_bond_evaluated <- read_csv("Data/common_LT_bond_evaluated.csv", 
                                      col_types = cols(issue_id_l = col_skip()),
@@ -2817,11 +2181,9 @@ NCES1019_long<-Ch3_NCES1019%>%
   select(Year, ST, LEAID, NAME, type, level, Locale, everything())%>%
   arrange(Year, ST, LEAID)
 
-NCES1019_long
 ```
 
 ```{r clean data}
-names(NCES1019_long)
 
 NCES1019_clean<-NCES1019_long%>%
   mutate(across(SCH:Debt_ST, as.numeric))%>%
@@ -2858,15 +2220,10 @@ NCES1019_clean<-NCES1019_long%>%
     )
     )
 
-table(NCES1019_clean$Locale, NCES1019_clean$Urban, useNA = "ifany")
-table(NCES1019_clean$type, useNA = "ifany")
-table(NCES1019_clean$level, useNA = "ifany")
 ```
 
 
 ```{r save data}
-names(NCES1019_clean)
-summary(NCES1019_clean)
 # table(NCES1019_clean$Year, NCES1019_clean$SCH_CHAR, useNA = "always")
 
 saveRDS(NCES1019_clean, file = "Data/NCES1019_clean.rds")
@@ -2883,7 +2240,6 @@ saipe_withlabels <- get_education_data(level = 'school-districts',
                          filters = list(year = 2010:2019),
                          add_labels = TRUE)
 
-str(saipe_withlabels)
 #> 'data.frame':    96 obs. of  9 variables:
 #>  $ year       : int  2008 2008 2008 2008 2008 2008 2008 2008 2008 2008 ...
 #>  $ ncessch    : chr  "340606000122" "340606000122" "340606000122" "340606000122" ...
@@ -2899,7 +2255,6 @@ saipe1019 <-saipe_withlabels%>%
   mutate(LEAID = str_pad(leaid, width = 7, pad = "0"),
          year = as.character(year))%>%
   select(year, LEAID, est_population_5_17_poverty_pct)
-summary(saipe1019)
 saveRDS(saipe1019, file = "Data/saipe1019.rds")
 ```
 
@@ -2915,8 +2270,6 @@ library(data.table)
 
 SEDA<-fread("G:/My Drive/Research/Data/District-level/School District/SEDA6.0/seda_admindist_long_gcs_6.0.csv", select = c("sedaadmin", "sedaadminname", "subject", "grade", "year", "fips", "stateabb",  "gcs_mn_all"))
 
-table(SEDA$subject)
-table(SEDA$grade)
 # fread("G:/My Drive/Research/Data/District-level/School District/SEDA6.0/seda_cov_admindist_long_6.0.csv", nrows = 2)
 
 
@@ -3031,7 +2384,6 @@ setDT(covs)
 SEDA_clean <- covs[perminor_dt, on = .(LEAID, year)
                   ][seda_dt,     on = .(LEAID, year)]
 
-summary(SEDA_clean)
 
 saveRDS(SEDA_clean, file = "Data/SEDA_clean.rds")
 ```
@@ -3212,13 +2564,6 @@ ACS_19 <- bind_rows(ACS_data)
 # Combine into one data frame
 ACS_SD_1019 <-rbindlist(list(ACS_1014, ACS_1518, ACS_19), fill = TRUE)
 
-#descriptive
-psych::describe(ACS_SD_1019)
-skimr::skim(ACS_SD_1019)
-#check yearly average
-ACS_SD_1019 %>%
-  group_by(year) %>%
-  summarise(across(c(College_P, Owneroccupied_P, Housingprice_median), ~mean(.x, na.rm = TRUE)))
 
 saveRDS(ACS_SD_1019, file = "Data/ACS_SD_1019.rds")
 ```
@@ -3492,12 +2837,10 @@ otherrevenues_long<-otherrevenues_NCES1019%>%
   select(Year, ST, LEAID, CNTY, NAME, everything())%>%
   arrange(Year, ST, LEAID)
 
-otherrevenues_long
 
 ```
 
 ```{r clean data}
-names(NCES1019_long)
 
 otherrevenues_clean<-otherrevenues_long%>%
   mutate(across(enrollment:Exp_interest, as.numeric))%>%
@@ -3516,8 +2859,6 @@ otherrevenues_clean<-otherrevenues_long%>%
 ```
 
 ```{r}
-names(otherrevenues_clean)
-summary(otherrevenues_clean)
 # table(NCES1019_clean$Year, NCES1019_clean$SCH_CHAR, useNA = "always")
 
 saveRDS(otherrevenues_clean, file = "Data/otherrevenues_clean.rds")
@@ -3560,20 +2901,6 @@ Partisanship_1018_clean <- readRDS("G:/My Drive/Research/Data/Borrowing/Data/Par
 # 1) covariates
 ## bond issuer + NCES
 ```{r}
-NCES_onlyinbond<-NCES1019_clean%>%
-  select(-c(Locale, ST))%>%
-  filter(LEAID %in% bondissuer_LEAID$LEAID)%>%
-  rename(
-    year = Year)%>%
-  mutate(
-    year_lag1 = as.character(as.numeric(year)+1)
-    )%>%
-  filter(
-    type %in% c("1-Regular local school district that is NOT a component of a supervisory union")|
-      is.na(type),
-    level %in% c("01-Elementary school system only", "02-Secondary school system only", "03-Elementary/secondary school system"),
-    LEAID != "2923780" 
-    )
 
 # table(NCES1019_clean$level, useNA = "always")
 # NCES1019_clean%>%filter(level %in% c("05-Vocational or special education school system", "06-Nonoperating school system", "07-Educational service agency"))
@@ -3596,8 +2923,6 @@ NCES1019_clean<-NCES1019_clean%>%
     level_ex == 0
     )
     
-table(NCES1019_clean$state_c, useNA ="ifany")
-NCES1019_clean%>%distinct(LEAID)
 
 # table(NCES_onlyinbond$type, useNA = "always")
 # table(NCES_onlyinbond$level, useNA = "always") # it has NAs
@@ -3616,7 +2941,6 @@ Ch3_cov<-NCES1019_clean%>%
   left_join(otherrevenues_clean%>%select(Year, LEAID, CNTY, TOTALREV:Exp_interest), by = c("year" = "Year", "LEAID"))%>%
   left_join(Partisanship_1018_clean%>%mutate(YEAR = as.character(YEAR)), by = c("year" = "YEAR", "CNTY" = "STCOFIPS10"))
 
-Ch3_cov
 # skimr::skim(Ch3_cov)
 # table(Ch3_cov$year)
 # check if the missing from ACS data is from year, state level etc
@@ -3647,8 +2971,6 @@ moodys_scale <- c("C", "Ca",
                   "Aa3", "Aa2", "Aa1",
                   "Aaa")
 
-# Named vector: names are ratings, values are 1-21 as character
-notch_map <- setNames(as.character(seq_along(moodys_scale)), moodys_scale)
 
 bond_LEAID <- bond_SDonly_moodys%>%
   filter(security_code_i == "K")%>%
@@ -3698,7 +3020,6 @@ bond_LEAID_clean <-bond_LEAID%>%
     )%>%
   arrange(state_c, LEAID, issue_id_l) #256,437
 
-bond_LEAID_clean%>%distinct(issue_id_l)# 25,239 non-zero coupon
   
 saveRDS(bond_LEAID_clean, file = "Data/bond_LEAID_clean.rds")
 ```
@@ -3743,27 +3064,10 @@ bond_LEAID_clean1 <-bond_LEAID_clean%>%
   mutate(moody_undlt_f = first(na.omit(moody_undlt_f))) %>% #fist no-NA value
   ungroup()
 
-bond_LEAID_clean%>%distinct(issue_id_l)#25,239  unique issue
-bond_LEAID_clean1%>%distinct(issue_id_l, moody_undlt_f) #25,239 unique issue
-bond_LEAID_clean1%>%filter(!is.na(moody_undlt_f))%>%distinct(issue_id_l) # 109,057 bonds (9,269 issues) has underlying ratings
 ```
 
 ```{r TIC}
-#2)TIC
-bond_LEAID_clean1%>%
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_TIC   = n_distinct(TIC),
-    uniq_n_TIC_no_na = n_distinct(TIC, na.rm = TRUE)
-         ) %>%
-  ungroup()%>%
-  filter(
-    uniq_n_TIC>1,
-    uniq_n_TIC_no_na > 1 #no true dups
-    )%>%
-  arrange(issue_id_l, coupon_code_c)
 
-bond_LEAID_clean1%>%filter(is.na(TIC)) #158,712 NAs
 #what duplicates look like (before)
 # 1102675	5491229	283065GL8 one OIP , and ZERO otherwise
 # 1187854	5674768	928278GQ7 one FXD, and OIP otherwisebut TIC does not seem that different
@@ -3779,25 +3083,10 @@ bond_LEAID_clean2 <-bond_LEAID_clean1%>% #149,004
   mutate(TIC = first(na.omit(TIC))) %>% #fist no-NA value
   ungroup()
 
-bond_LEAID_clean2%>%filter(!is.na(TIC)) #158,349 all NA TIC; 98,088 nonNA TIC
-bond_LEAID_clean2%>%filter(!is.na(TIC))%>%distinct(issue_id_l) # 10,316 issues
-bond_LEAID_clean2%>%distinct(issue_id_l, moody_undlt_f, TIC) #21,228  unique issue
 
 ```
 
 ```{r bank qualified}
-bond_LEAID_clean2%>% #145,587 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_BQ = n_distinct(bank_qualified),
-    uniq_n_BQ_no_na = n_distinct(bank_qualified, na.rm = TRUE)
-         ) %>%
-  ungroup()%>%
-  filter(
-    uniq_n_BQ >1,
-    uniq_n_BQ_no_na > 1 # 42 dups
-    )%>%
-  distinct(issue_id_l)
 #four issues have some maturities bank qualified and some are not 
 
 # If the bonds has at least one maturities bank qualified
@@ -3808,27 +3097,10 @@ bond_LEAID_clean3<-bond_LEAID_clean2%>%
   )
   )
 
-table(bond_LEAID_clean2$bank_qualified, useNA = "ifany")
-table(bond_LEAID_clean3$bank_qualified_issue, useNA = "ifany")
-bond_LEAID_clean3%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue) #25,239 unique issue
 ```
 
 ```{r refunding}
-bond_LEAID_clean3%>% 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_refun = n_distinct(refunding),
-    uniq_n_refun_no_na = n_distinct(refunding, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_refun >1, 
-    uniq_n_refun_no_na>1# 71 dups
-    )%>%
-  distinct(issue_id_l)
 
-
-bond_LEAID_clean3%>%filter(is.na(refunding)) # no NA in refunding
 
 # If the bonds has at least one maturities bank qualified
 bond_LEAID_clean4<-bond_LEAID_clean3%>%
@@ -3839,49 +3111,18 @@ bond_LEAID_clean4<-bond_LEAID_clean3%>%
        )
   )
 
-table(bond_LEAID_clean3$refunding, useNA = "ifany")
-table(bond_LEAID_clean4$refunding_issue, useNA = "ifany")
-bond_LEAID_clean4%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue, refunding_issue) #25,239 unique issue
 ```
 
 ```{r tax_exmp_fed}
-bond_LEAID_clean4%>% #145,586 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_taxfed = n_distinct(tax_exmp_fed),
-    uniq_n_taxfed_no_na = n_distinct(tax_exmp_fed, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_taxfed>1,
-    uniq_n_taxfed_no_na>1 
-    )%>%
-  arrange(issue_id_l)
 # only issue_id_l == "1533540" cusip_c == "130897ES6", "130897ET4" is taxable bond because of IRS rules on advance refundings.Advance refunding — the old bonds are paid off more than 90 days after the new bonds are issued (the new bond proceeds sit in escrow until the old bonds' call date).
 
-bond_LEAID_clean4%>%filter(is.na(tax_exmp_fed)) # no NA in refunding
-bond_LEAID_clean4%>%
-  filter((cusip_c %in% c("130897ES6", "130897ET4")))
 # Data update
 bond_LEAID_clean5<-bond_LEAID_clean4%>%
   filter(!(cusip_c %in% c("130897ES6", "130897ET4")))
 
-bond_LEAID_clean5%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue, refunding_issue, tax_exmp_fed) #25,239
 ```
 
 ```{r tax_exmp_state}
-bond_LEAID_clean5%>% #145,586 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_taxst  = n_distinct(tax_exmp_state),
-    uniq_n_taxst_no_na = n_distinct(tax_exmp_state, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_taxst>1,
-    uniq_n_taxst_no_na == 1 # no true dups, 21 cases with NA and 0 in a issue, 
-    )%>%
-  arrange(issue_id_l)
 
 
 # Data update
@@ -3890,34 +3131,10 @@ bond_LEAID_clean6<-bond_LEAID_clean5%>%
   mutate(tax_exmp_state = first(na.omit(tax_exmp_state)))%>%
   ungroup()
 
-bond_LEAID_clean6%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue, refunding_issue, tax_exmp_fed, tax_exmp_state) #25,239
 ```
  
 ```{r enhancement, insured}
-# take enhanced and insured in an issue has both
-bond_LEAID_clean6%>%
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_enh  = n_distinct(enhancement),
-    uniq_n_enh_no_na = n_distinct(enhancement, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_enh == 2,
-    uniq_n_enh_no_na == 2 #664
-    )
 
-bond_LEAID_clean6%>% 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_insured  = n_distinct(insured),
-    uniq_n_insured_no_na = n_distinct(insured, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_insured==2,
-    uniq_n_insured_no_na==2 #6,109
-    )#137 issues
 
 # Data update
 bond_LEAID_clean7<-bond_LEAID_clean6%>%
@@ -3928,34 +3145,10 @@ bond_LEAID_clean7<-bond_LEAID_clean6%>%
          )%>%
   ungroup()
 
-bond_LEAID_clean7%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue, refunding_issue, tax_exmp_fed, tax_exmp_state, enhancement_issue, insured_issue) #25,239
 ```
 
 ```{r put and call option}
-# take enhanced and insured in an issue has both
-bond_LEAID_clean7%>% #145,584 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_put = n_distinct(put_flag),
-    uniq_n_put_no_na = n_distinct(put_flag, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_put == 2,
-    uniq_n_put_no_na == 2 # 22 dups
-    )
 
-bond_LEAID_clean7%>% #145,584 
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_call  = n_distinct(call_flag),
-    uniq_n_call_no_na = n_distinct(call_flag, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_call==2,
-    uniq_n_call_no_na==2 # most has mixed call option : 203,859
-    )
 
 # Data update
 bond_LEAID_clean8<-bond_LEAID_clean7%>%
@@ -3966,22 +3159,10 @@ bond_LEAID_clean8<-bond_LEAID_clean7%>%
          )%>%
   ungroup()
 
-bond_LEAID_clean8%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue, refunding_issue, tax_exmp_fed, tax_exmp_state, enhancement_issue, insured_issue, put_flag_issue, call_flag_issue) #25,239
 
 ```
 
 ```{r unlimited GO}
-bond_LEAID_clean8%>%
-  group_by(issue_id_l)%>%
-  mutate(
-    uniq_n_UG  = n_distinct(unlimitedGO),
-    uniq_n_UG_no_na = n_distinct(unlimitedGO, na.rm = TRUE)
-         )%>%
-  ungroup()%>%
-  filter(
-    uniq_n_UG>1,
-    uniq_n_UG>1 # only cusip_c == "188018EJ0", "489645PT2" are Limited G.O. other bonds in the same issuance is unlimited
-    )
 
 # Data update
 bond_LEAID_clean9<-bond_LEAID_clean8%>%
@@ -3991,7 +3172,6 @@ bond_LEAID_clean9<-bond_LEAID_clean8%>%
          )%>%
   ungroup()
 
-bond_LEAID_clean8%>%distinct(issue_id_l, moody_undlt_f, TIC, bank_qualified_issue, refunding_issue, tax_exmp_fed, tax_exmp_state, enhancement_issue, insured_issue, put_flag_issue, call_flag_issue, unlimitedGO) #25,239
 ```
 
 ```{r Essay2 issue level data}
@@ -4012,7 +3192,6 @@ bond_LEAID_clean_issue <-bond_LEAID_clean9%>%
     )%>%
   distinct()
 
-names(bond_LEAID_clean_issue)
 
 saveRDS(bond_LEAID_clean_issue, file = "Data/bond_LEAID_clean_issue.rds")
 ```
@@ -4124,7 +3303,6 @@ Essay2<-Ch3_cov%>%
     )
 
 saveRDS(Essay2, file = "Data/Essay2.rds")
-Essay2
 ```
 ##add expenditure data
 ```{r data}
@@ -4157,12 +3335,10 @@ expenditures_NCES1019_long<-expenditures_NCES1019%>%
   select(Year, LEAID, NAME, TOTALEXP, TCURELSC, INTEREST)%>%
   arrange(Year, LEAID)
 
-expenditures_NCES1019_long
 
 ```
 
 ```{r clean data}
-names(NCES1019_long)
 
 expenditures_NCES1019_clean<-expenditures_NCES1019_long%>%
   mutate(across(TOTALEXP:INTEREST, as.numeric))%>%
@@ -4193,8 +3369,6 @@ CPI_ALLurban_0020 <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 &
 ```
 
 ```{r nominal to real}
-# real = nominal * current CPI/past CPI
-names(Essay2) #medianHousing_pp, debt_pp, TOTALREV_pp, ln_principal
 
 Essay2_real <- Essay2%>%
   left_join(CPI_ALLurban_0020, by = c("year"="Year"))%>%
@@ -4206,9 +3380,7 @@ Essay2_real <- Essay2%>%
     .names = "{.col}_real" ))%>%
   mutate(ln_principal_real = log(principal_real))
 
-names(Essay2_real)
 
-saveRDS(Essay2_real, file = "Data/Essay2_real.rds")
 ```
 
 ```{r Bond Buyer 20 GO bonds Index}
@@ -4227,17 +3399,12 @@ daily$offering_date_d <- as.Date(daily$offering_date_d)
 setDT(weekly)
 setDT(daily)
 
-# Verify
-class(weekly)  # should include "data.table"
-class(daily)   # should include "data.table"
 # Create a helper column: offering date minus 1 day to prevent when offering date is thursday - using the yield of that day.
 daily[, join_date := offering_date_d - 1]
 
 # Rolling join on the shifted date
 result <- weekly[daily, on = c("Date" = "join_date"), roll = TRUE]
 options(scipen = 999) 
-skimr::skim(result)
-skimr::skim(result$principal_real)
 
 ```
 
@@ -4249,14 +3416,11 @@ AR_IN<-fread("Data/AR_IN.csv")
 KS_NE<-fread("Data/KS_NE.csv")
 NJ_PA<-fread("Data/NJ_PA.csv")
 SC_WY<-fread("Data/SC_WY.csv")
-names(AR_IN)
-table(SC_WY$`State Name [Public School] Latest available year`)
 
 PS1018<-rbindlist(list(AR_IN, KS_NE, NJ_PA, SC_WY), fill = TRUE)
 PS1018[PS1018 == "†"] <- NA
 PS1018[PS1018 == "\x86"] <- NA
 
-names(PS1018)
 ```
 
 ```{r}
@@ -4281,11 +3445,9 @@ PS1018_long<-PS1018%>%
   select(year, ST, LEAID, SCHID, charter, enrollment)%>%
   arrange(year, ST, LEAID, SCHID)
 
-PS1018_long
 ```
 
 ```{r clean data}
-names(NCES1019_long)
 
 PS1018_clean<-PS1018_long%>%
   mutate(enrollment = as.numeric(enrollment))%>%
@@ -4303,8 +3465,6 @@ PS1018_clean<-PS1018_long%>%
     state_c = state.abb[match(str_to_title(ST), state.name)]
     )
 
-PS1018_clean%>%filter(LEAID == "0400212", year =="2010")
-table(PS1018_clean$charter)
 
 ```
 
@@ -4384,15 +3544,11 @@ Essay2_reg<-result%>%
          )%>%
   left_join(PS1018_sd%>%select(year_lag1, LEAID, charter_p), by = c("year_lag1", "LEAID"))
 
-district_nodepSD <-c ("AR", "CO", "DE", "FL", "GA", "ID", "IN", "IA", "KS", "KY", "MI", "MO", "MT", "NE", "NV", "NM", "ND", "OH", "OK", "OR", "PA", "SC", "SD", "UT", "WA",  "WV", "WY")
-table(Essay2_reg$state_c, Essay2_reg$issuance)
-table(Essay2_reg$ipreo, Essay2_reg$issuance)
 
 saveRDS(Essay2_reg, file = "cleaned/Essay2_reg.rds")
 write_dta(Essay2_reg, path = "cleaned/Essay2_reg.dta")
 
 options(scipen = 999) # Set the scipen option to a high value to avoid scientific notation
-skimr::skim(Essay2_reg)
 # sum(is.nan(Essay2_reg$GP_responsible_60plus_p))
 # sum(is.infinite(Essay2_reg$GP_responsible_60plus_p))
 ```

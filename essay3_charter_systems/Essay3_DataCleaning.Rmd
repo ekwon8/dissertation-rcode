@@ -56,10 +56,6 @@ for (file in file_names) {
     }
 }
 
-# See if variable names are compatible
-ref_vars <- names(list_1114[[1]]) #reference names
-all_setequal <- sapply(list_1114, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names
-all_setequal
 
 # merge if the have same columns
 crct1114 <- bind_rows(list_1114)
@@ -82,8 +78,6 @@ crct1114_clean <- crct1114 %>%
   mutate(across(10:16, as.numeric),
          across(1:9, as.character))
 
-tail(crct1114_clean)
-table(crct1114_clean$subgroup)
 ```
 
 ### 2004-2010 data
@@ -166,16 +160,10 @@ data_list[["CRCT_2009_8_English"]] <- read_excel("G:/My Drive/Research/Data/Dist
 
 #subset the list
 sub_list <- keep_at(data_list, ~ grepl("(3|5|8)_(Reading|Math)", .x))
-# See if variable names are compatible
-ref_vars <- names(sub_list[[2]]) #reference names
-all_setequal <- sapply(sub_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-all_setequal
-all(sapply(data_list, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
 
 # merge if the have same columns.
 # bind_rows() is safest as If df2 is missing some columns that df1 has, they’ll be added and filled with NA, and vice versa.
 crct0410 <- rbindlist(sub_list, use.names = FALSE, fill = FALSE)
-summary(crct0410)
 ```
 
 ```{r clean}
@@ -258,7 +246,6 @@ crct2010_clean <-crct2010%>%
     EXCEEDS_PERCENT = `Mathematics Exceeds All Students`
     )
 
-table(crct2010_clean$subject)
 ```
 
 ### append crct0410_clean and crct1114_clean
@@ -273,12 +260,6 @@ crct1114_clean<-crct1114_clean%>%
     subgroup == "All Students"
     )%>%
   select(-subgroup)
-crct2010_clean
-#compare the variables in two datasets
-setdiff(names(crct0410_clean), names(crct1114_clean))
-setdiff(names(crct1114_clean), names(crct0410_clean)) # only differences are "LONG_SCHOOL_YEAR" "SCHOOL_DSTRCT_NM"
-setdiff(names(crct1114_clean), names(crct2010_clean))
-setdiff(names(crct0410_clean), names(crct2010_clean))
 
 #append
 crct0414 <- bind_rows(crct0410_clean, crct2010_clean, crct1114_clean)%>%
@@ -291,9 +272,6 @@ crct0414 <- bind_rows(crct0410_clean, crct2010_clean, crct1114_clean)%>%
   )%>%
   filter(subject %in% c("Reading", "Math"))
   
-table(crct0410_clean$subgroup)
-table(crct0414$subject)
-table(crct0414$year)
 # Save a single object
 saveRDS(crct0414, file = "Data/crct0414.rds")
 
@@ -331,29 +309,11 @@ crct0414_clean <-crct0414%>%
   select(SCHOOL_DISTRCT_CD:subject, MEET_PERCENT)%>%
   distinct()
 
-saveRDS(crct0414_clean, file = "Data/crct0414_clean.rds")
 
 ```
 
 ```{r school districts only}
-names(crct0414)
-psych::describe(crct0414_clean)
-skimr::skim(crct0414_clean)
 
-crct0414_clean%>%filter(is.na(SCHOOL_DISTRCT_CD)) #Something with 2009 Math and possibly a school with INSTN_NAME == 76
-crct0414_clean%>%filter(INSTN_NAME == 76)
-crct0414_clean%>%filter(NUM_TESTED_CNT<=10 & !is.na(DOES_NOT_MEET_CNT)) #some schools with 10 students or fewer reported
-crct0414_clean%>%filter(NUM_TESTED_CNT>10 & is.na(DOES_NOT_MEET_CNT)) #schools over 10 all reported (at least in the sample...)
-
-#categorical variables
-table(crct0414_clean$year, crct0414_clean$grade, crct0414_clean$subject, crct0414_clean$subgroup) # what happen to the 8th grade english ???
-crct0414_clean%>%filter(INSTN_NUMBER == "ALL")%>%filter(SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID)%>%select(year)%>%table()
-table(crct0414_clean$grade)
-table(crct0414_clean$subject)
-table(crct0414_clean$subgroup)
-unique(crct0414_clean$subgroup)
-table(crct0414_clean$SCHOOL_DISTRCT_CD)
-table(crct0414_clean$INSTN_NUMBER)
 
 #for school district only
 crct0414_sd <-crct0414_clean%>%
@@ -362,13 +322,6 @@ crct0414_sd <-crct0414_clean%>%
   distinct()%>%
   select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject, MEET_PERCENT)
 
-crct0414_sd%>%distinct(year)
-crct0414_sd%>%filter(is.na(MEET_PERCENT))
-table(crct0414_sd$SCHOOL_DISTRCT_CD)
-length(unique(crct0414_sd$SCHOOL_DISTRCT_CD)) # checking if there is 180 SD
-crct0414_sd%>%filter(is.na(DOES_NOT_MEET_PERCENT))
-jmv::descriptives(  data = crct0414_sd,   formula =  MEET_PERCENT     
-               ~ grade+year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
 
 # Save a single object
 saveRDS(crct0414_sd, file = "Data/crct0414_sd.rds")
@@ -418,7 +371,6 @@ for (sub in subfolders) {
 GA_Districts_ALLID <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/cleaned/GA_Districts_ALLID.rds")
 
 Attendance_list<-data[["Attendance"]]
-Attendance_list[[1]]
 
 Attendance_list <- imap(Attendance_list, function(df, name) {
   i <- which(names(Attendance_list) == name)
@@ -457,23 +409,15 @@ Attendance_all <- rbindlist(list(Attendance_1_7, Attendance_8_11), use.names = T
     )%>%
   distinct()
 
-saveRDS(Attendance_all, file = "Data/Attendance_all.rds")
 
 Attendance_sd<-Attendance_all%>%filter(INSTN_NUMBER == "ALL")
-Attendance_sch<-Attendance_all%>%filter(INSTN_NUMBER == "ALL")
 
 saveRDS(Attendance_sd, file = "Data/Attendance_sd.rds")
-saveRDS(Attendance_sch, file = "Data/Attendance_sch.rds")
 ```
 
 ## 2) Graducation rate (4-Year Cohort)
 ```{r}
 GraduationRate_list<-data[["GraduationRate"]]
-names(GraduationRate_list[[9]])
-# See if variable names are compatible
-ref_vars <- names(GraduationRate_list[[9]]) #reference names
-all_setequal <- sapply(GraduationRate_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names
-all_setequal
 
 GraduationRate_list <- imap(GraduationRate_list, function(df, name) {
   i <- which(names(GraduationRate_list) == name)
@@ -488,9 +432,6 @@ GraduationRate_list <- imap(GraduationRate_list, function(df, name) {
   }
 })
 
-names(GraduationRate_list[[1]])
-names(GraduationRate_list[[4]])
-names(GraduationRate_1_7)
 
 #graduation rate is only for highschool
 
@@ -523,15 +464,8 @@ saveRDS(GraduationRate_sd, file = "Data/GraduationRate_sd.rds")
 ```{r road files}
 GA_Districts_ALLID <- readRDS("cleaned/GA_Districts_ALLID.rds")
 
-#test and flexibility status
-system_tests_status <- readRDS("Data/system_tests_status.rds")
-head(system_tests_status)
 
-
-#Finance: Own source revenue, Surplus, expenditure per pupil, administrative expenditure
-Fin95_20_clean <- readRDS("Data/Fin95_20_clean.rds") #NCES data
 GA_0419_Finance <- readRDS("Data/GA_0419_Finance.rds") #GOSA data
-names(GA_0419_Finance)
 
 GA_0419_Finance_clean <- GA_0419_Finance%>%
   select(c("year", "DISTRICT_CODE",
@@ -552,8 +486,6 @@ GA_0419_Finance_clean <- GA_0419_Finance%>%
 
 #FTE, student demographic: total enrollment, Female, minority, low-income, LEP, disability
 GA_FTE_0419 <- readRDS("Data/GA_FTE_0419.rds") #GOSA data
-head(GA_FTE_0419)
-names(GA_FTE_0419) #  "year", "school_dstrct_cd", "fte", "fte_male", "pct_black", "pct_hispanic", "pct_lep", "pct_ed", "pct_swd", "pct_gifted", "pct_grade1_3"
 
 GA_FTE_0419_clean <- GA_FTE_0419 %>%
   select(c("year", "school_dstrct_cd", "fte", "fte_male", "pct_black", "pct_hispanic", "pct_lep", "pct_ed", "pct_swd", "pct_gifted", "pct_grade1_3"))%>%
@@ -562,20 +494,6 @@ GA_FTE_0419_clean <- GA_FTE_0419 %>%
   
 #NCES file: student teacher ratio, capital outlay, # ofadministors, enrollmemt, % of charter schools, locale, wage, capital outlay, expenditure per pupil
 NCES0419 <- readRDS("Data/NCES0419.rds")
-names(NCES0419) 
-# "year", "LEAID", "FIPS", "STID", "enrollment", "teachers_k", "teachers_e", "teachers_s",
-# "admin_LEA", "adminsup_LEA", "admin_school", "adminsup_school"
-# "pubschools", "charschools" ("cur_private"        "cur_charter")
-# "locale"
-# "salary_genadmin"    "salary_schooladmin" #administrator salaries
-# "salary_istr" "salary_teacher_reg" "salary_teacher_spe" "salary_teacher_voc" "salary_teacher_oth" #teacher salaries
-# "TOTALREV", "TLOCREV", "proptax" # own-source revenue
-# "TCURELSC", "TOTALEXP", "TCAPOUT" # capital outlay
-NCES0419%>%
-  mutate(LOCREVp = TLOCREV/TOTALREV*100,
-         LOCREV_perpupil = TOTALREV/enrollment)%>%
-  select("year", "LEAID", enrollment, LOCREVp, LOCREV_perpupil)%>%
-  filter(if_any(everything(), is.na))
 
 NCES0419_clean <- NCES0419%>%
   mutate(teachers_k12 = teachers_k + teachers_e + teachers_s,
@@ -595,15 +513,9 @@ NCES0419_clean <- NCES0419%>%
     "TCURELSC", "TCURINST", "TOTALEXP", "TCAPOUT" # capital outlay
     ))
 
-skimr::skim(NCES0419_clean)
-skimr::skim(NCES0419)
-head(NCES0419)
 
 # BEA, BLS files
 GA_LEA_econ0419 <- readRDS("cleaned/GA_LEA_econ0419.rds")
-names(GA_LEA_econ0419) 
-skimr::skim(GA_LEA_econ0419)
-head(GA_LEA_econ0419)
 
 GA_LEA_econ0419_clean <- GA_LEA_econ0419
 ```
@@ -648,7 +560,6 @@ covariates<-GA_LEA_econ0419_clean%>%
     as.numeric(year)<=2014
          )
 
-skimr::skim(covariates)
 ```
 
 ```{r Inflation adjusted (CPI)}
@@ -657,8 +568,6 @@ CPI_ALLurban_0020 <- readRDS("Data/CPI_ALLurban_0020.rds")%>%
 ```
 
 ```{r Inflation adjusted (CPI): nominal to real}
-# real = nominal * current CPI/past CPI
-names(Essay3_all)
 
 covariates_real <- covariates %>%
   left_join(CPI_ALLurban_0020, by = c("year"="Year"))%>%
@@ -674,18 +583,6 @@ crct0414_sd <- readRDS("Data/crct0414_sd.rds")
 Attendance_sd<-readRDS("Data/Attendance_sd.rds")
 GraduationRate_sd<-readRDS("Data/GraduationRate_sd.rds")
 
-crct0414_sd%>%
-  select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject,  MEET_PERCENT)%>%
-  distinct()%>%
-  pivot_wider(
-    names_from  = c(subject, grade),
-    values_from = MEET_PERCENT,
-    names_sep   = "_"
-  )%>% 
-  filter(if_any(Math_3:Reading_8, is.na)) 
-
-
-skimr::skim(outcomes)
 
 outcomes<-crct0414_sd%>%
   select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject,  MEET_PERCENT)%>%
@@ -700,7 +597,6 @@ outcomes<-crct0414_sd%>%
   mutate(across(Math_3:graduationrate, as.numeric))%>%
   distinct()
 
-skimr::skim(outcomes)
 
 ```
 # merging all files
@@ -709,7 +605,6 @@ skimr::skim(outcomes)
 
 ```{r data}
 Essay3_all <- readRDS("cleaned/Essay3_all.rds")
-names(Essay3_all)
 
 Essay3_all<-Essay3_all%>%
   select(year:NAME_LEA, SWSS, charter, grade, subject, "DOES_NOT_MEET_PERCENT")%>%
@@ -745,20 +640,6 @@ z_score_data <- Essay3_all %>%
   mutate(avg_z_score = mean(z_score, na.rm = TRUE))%>%
   ungroup()
 
-rank <- Essay3_all %>%
-  group_by(grade, subject, year) %>%
-  summarise(
-    sd = sd(MEETS_PERCENT, na.rm = TRUE),
-    mean = mean(MEETS_PERCENT, na.rm = TRUE),
-    median = median(MEETS_PERCENT, na.rm = TRUE),
-    .groups = "drop"
-  )%>%
-  filter(grade == "3" & subject == "Math")%>%
-  summarise(
-    avg_sd   = mean(sd, na.rm = TRUE),
-    avg_mean = mean(mean, na.rm = TRUE),
-    avg_median = mean(median, na.rm = TRUE)
-  )
 
 Essay3_all1<-z_score_data%>%
   select(-DOES_NOT_MEET_PERCENT, z_score, avg_z_score)%>%
@@ -810,7 +691,6 @@ Essay3_cov<-Essay3_all1%>%
   ungroup()%>%
   select(-c( admin_LEA_total, admin_sch_total, ptr, English_3, English_5, English_8))
 
-Essay3_cov%>%filter(if_any(c(Math_3, Math_5, Math_8, Reading_3:Reading_8), is.na))
 
 crct_vars <- c("Reading_3","Reading_5","Reading_8",
                "Math_3",   "Math_5",   "Math_8")
@@ -827,7 +707,6 @@ Essay3_cov <- Essay3_cov %>%
          crct_avg = rowMeans(across(all_of(crct_vars)), na.rm = TRUE),
          crct_avg = ifelse(is.nan(crct_avg), NA_real_, crct_avg))
 
-sapply(Essay3_cov, function(x) sum(is.na(x)))
 saveRDS(Essay3_cov, file = "cleaned/Essay3_cov.rds")
 write_dta(Essay3_cov, "Stata/Essay3_cov.dta")
 ```

@@ -97,8 +97,6 @@ revenue_results <- lapply(revenue_results, rename_fte_columns)
 # See if variable names are compatible
 ref_vars <- names(revenue_results[[1]]) #reference names
 all_setequal <- sapply(revenue_results, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-all_setequal
-all(sapply(revenue_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
 
 # Combine into one data frame
 GA_0417_Revenue <- bind_rows(revenue_results)
@@ -112,14 +110,6 @@ GA_0417_Revenue_clean <- GA_0417_Revenue%>%
     across(5:16, ~ as.numeric(gsub(",", "", .)))
     )
 
-#descriptive
-str(GA_0417_Revenue_clean)
-psych::describe(GA_0417_Revenue_clean)
-skimr::skim(GA_0417_Revenue_clean)
-
-# missing values
-GA_0417_Revenue_clean %>% 
-  filter(if_any(everything(), is.na))
 
 ```
 
@@ -135,10 +125,7 @@ expenditure_results <- lapply(expenditure_results, rename_fte_columns)
 # See if variable names are compatible
 ref_vars <- names(expenditure_results[[1]]) #reference names
 all_setequal <- sapply(expenditure_results, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-all_setequal
-all(sapply(expenditure_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
 
-lapply(expenditure_results, function(x) names(x))
 
 for (i in seq_along(expenditure_results)) {
   expenditure_results[[i]] <- expenditure_results[[i]] %>%
@@ -153,14 +140,6 @@ for (i in seq_along(expenditure_results)) {
 # Combine into one data frame
 GA_0417_expenditure <- bind_rows(expenditure_results)
 
-#descriptive
-str(GA_0417_expenditure)
-psych::describe(GA_0417_expenditure)
-skimr::skim(GA_0417_expenditure)
-
-# missing values
-GA_0417_expenditure %>% 
-  filter(if_any(everything(), is.na))
 
 ```
 
@@ -180,18 +159,9 @@ GA_0417_Finance_clean <- GA_0417_Finance%>%
   select("Year", "Sys No.", "System Name", "FTE", everything() )
 
 
-#descriptive
-str(GA_0417_Finance_clean)
-psych::describe(GA_0417_Finance_clean)
-skimr::skim(GA_0417_Finance_clean)
-
-# missing values
-GA_0417_Finance_clean %>% 
-  filter(if_any(everything(), is.na))
 ```
 ```{r save data}
 
-write_csv(GA_0417_Finance_clean, "Data/GA_0417_Finance_clean.csv")
 saveRDS(GA_0417_Finance_clean, file = "Data/GA_0417_Finance_clean.rds")
 ```
 
@@ -234,10 +204,7 @@ for (year in years) {
 # See if variable names are compatible
 ref_vars <- names(fte_list[[1]]) #reference names
 all_setequal <- sapply(fte_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-all_setequal
-all(sapply(fte_list, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
 
-lapply(fte_list, function(x) names(x))
 
 #adding column for year
 for (year in years) {
@@ -249,10 +216,6 @@ for (year in years) {
 # Combine into one data frame
 GA_0419_FTE <- bind_rows(fte_list)
 
-#descriptive
-str(GA_0419_FTE)
-psych::describe(GA_0419_FTE)
-skimr::skim(GA_0419_FTE)
 
 #clean the data
 GA_0419_FTE_clean<- GA_0419_FTE%>%
@@ -263,7 +226,6 @@ GA_0419_FTE_clean<- GA_0419_FTE%>%
 ```
 
 ```{r save data}
-write_csv(GA_0419_FTE_clean, "Data/GA_0419_FTE_clean.csv")
 saveRDS(GA_0419_FTE_clean, file = "Data/GA_0419_FTE_clean.rds")
 ```
 
@@ -279,7 +241,6 @@ url <- "https://download.gosa.ga.gov/"
 # Read HTML content
 page <- read_html(url)
 all_links <- page %>% html_elements("a") %>% html_attr("href")
-all_links
 ```
 
 ```{r Extract only links under "Enrollment by Subgroup Programs"}
@@ -348,7 +309,6 @@ for (i in seq_along(links)) {
   })
 }
 
-names(fte_list2)
 
 #2006 data was with the wrong extension
 fte_list2[["2006"]]<- read_excel("C:/Users/karma/Downloads/Demographics.xls", sheet = "System Level")
@@ -517,34 +477,11 @@ GA_0422_FTE2_clean<- GA_0422_FTE2%>%
   filter(school_dstrct_cd %in% GA_Districts_ALLID$STID)%>%
   distinct() # there are some duplicates in 2004
 
-table(GA_0422_FTE2_clean$year)
-table(GA_0422_FTE2_clean$school_dstrct_cd)
 
-
-#descriptive
-str(GA_0422_FTE2_clean)
-psych::describe(GA_0422_FTE2_clean)
-skimr::skim(GA_0422_FTE2_clean)
-names(GA_0422_FTE2_clean)
-jmv::descriptives(
-  data = GA_0422_FTE2_clean,
-  vars = names(GA_0422_FTE2_clean)[grepl("enroll_count_", names(GA_0422_FTE2_clean))], 
-  splitBy = year,
-  n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F
-)
- 
-
-jmv::descriptives(
-  data = GA_0422_FTE2_clean,
-  vars = vars("enroll_percent_lep",            "enroll_percent_ed",             "enroll_percent_swd"), 
-  splitBy = year,
-  n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F
-)
 ```
 
 
 ```{r save data}
-write_csv(GA_0422_FTE2_clean, "Data/GA_0422_FTE2_clean.csv")
 saveRDS(GA_0422_FTE2_clean, file = "Data/GA_0422_FTE2_clean.rds")
 ```
 
@@ -734,7 +671,6 @@ ACS2009 <- get_acs(
   survey = "acs5"
 )
 
-view(ACS2009)
 
 ACS2009<-ACS2009%>%
   pivot_wider(
@@ -757,21 +693,12 @@ ACS2009<-ACS2009%>%
     variable = if_else(variable == "percapitaE", "income_percapitaE", variable)
     )
 
-view(ACS2009)
-
-ACS2009 %>%
-  group_by(variable) %>%
-  summarise(
-    min_estimate = min(estimate, na.rm = TRUE),
-    max_estimate = max(estimate, na.rm = TRUE)
-  )
 
 ACS_data[["2009"]] <- ACS2009 %>%
   left_join(name2009, by = c("code" = "name")) %>%
   select(-concept) %>%
   mutate(year = 2009)
 
-view(ACS_data[["2009"]] )
 
 ```
 
@@ -829,7 +756,6 @@ for (i in 2010:2016) {
   ACS_data[[as.character(i)]] <- acs_data_labeled
 }
 
-view(ACS_data[["2016"]] )
 
 ```
 
@@ -869,7 +795,6 @@ for (i in 2017:2018) {
   ACS_data[[as.character(i)]] <- acs_data_labeled
 }
 
-view(ACS_data[["2018"]] )
 
 #2019
 
@@ -901,7 +826,6 @@ ACS_data[["2019"]] <- ACS2019 %>%
   select(-concept) %>%
   mutate(year = 2019)
 
-view(ACS_data[["2019"]] )
 ```
 
 
@@ -910,18 +834,7 @@ view(ACS_data[["2019"]] )
 ACS0919 <- bind_rows(ACS_data)%>%
   select(year, GEOID, NAME, variable, code, label, everything())
 
-#descriptive
-psych::describe(ACS0919)
-skimr::skim(ACS0919)
 
-ACS2009 %>%
-  group_by(variable) %>%
-  summarise(
-    min_estimate = min(estimate, na.rm = TRUE),
-    max_estimate = max(estimate, na.rm = TRUE)
-  )
-
-write_csv(ACS0919, "Data/ACS0919.csv")
 saveRDS(ACS0919, file = "Data/ACS0919.rds")
 ```
 #BLS, LAUS
@@ -1176,8 +1089,6 @@ response <- httr::POST(
 data_json <- content(response, as = "text", encoding = "UTF-8")
 data_parsed <- fromJSON(data_json)
 
-# View structure of the response
-str(data_parsed, max.level = 4)
 
 # Flatten and combine all series data
 laus_data1 <- data_parsed$Results$series %>%
@@ -1293,15 +1204,10 @@ LAUS0419<- LAUS0419%>%
          FIPS = substr(seriesID, 6, 10))%>%
   select(-c("period", "periodName", "value"))
 
-#descriptive
-str(LAUS0419)
-psych::describe(LAUS0419)
-skimr::skim(LAUS0419)
 
 ```
 
 ```{r save data}
-write_csv(LAUS0419, "Data/LAUS0419.csv")
 saveRDS(LAUS0419, file = "Data/LAUS0419.rds")
 ```
 
@@ -1326,21 +1232,18 @@ url <- paste0("https://apps.bea.gov/api/data/?UserID=", myKey,
               "&method=GetParameterList&datasetname=Regional&ResultFormat=JSON")
 
 param_list <- jsonlite::fromJSON(url)
-View(param_list$BEAAPI$Results$Parameter)
 
 #list tables in "Regional" dataset
 url <- paste0("https://apps.bea.gov/api/data/?UserID=", myKey,
               "&method=GetParameterValues&datasetname=Regional&ParameterName=TableName&ResultFormat=JSON")
 
 table_list <- jsonlite::fromJSON(url)
-View(table_list$BEAAPI$Results$ParamValue) # CAINC1: County and MSA personal income summary: personal income, population, per capita personal income
 
 #list linecodes for the table "CAINC1"
 url <- paste0("https://apps.bea.gov/api/data/?UserID=", myKey,
               "&method=GetParameterValues&datasetname=Regional&TableName=CAINC1&ParameterName=LineCode&ResultFormat=JSON")
 
 linecode_list <- jsonlite::fromJSON(url)
-View(linecode_list$BEAAPI$Results$ParamValue) 
 	
 # the KEY, Desc I want!!
 # 1 [CAINC1] Personal income
@@ -1408,9 +1311,6 @@ results_list <- lapply(urls, function(url) {
 # Combine all years into one data frame
 bea_data <-bind_rows(results_list)
 
-names(bea_data)
-table(bea_data$CL_UNIT, bea_data$UNIT_MULT)
-table(bea_data$Code)
 
 #clean the data: LAPI = Local Area Personal Income
 LAPI0419<-bea_data%>%
@@ -1434,15 +1334,10 @@ LAPI0419<-bea_data%>%
     )%>%
   select("GeoFips","GeoName","TimePeriod", "pop", "GDP", "GDP_real", "personalincome_total", "personalincome_percapita")
 
-#descriptive
-str(LAPI0419)
-psych::describe(LAPI0419)
-skimr::skim(LAPI0419)
 
 ```
 
 ```{r save data}
-write_csv(LAPI0419, "Data/LAPI0419.csv")
 saveRDS(LAPI0419, file = "Data/LAPI0419.rds")
 ```
 
@@ -1504,7 +1399,6 @@ for (i in seq_len(nrow(files))) {
 ```{r read files to R list}
 
 file_names <- list.files(path = "PSS/unzip", pattern = "\\.sas7bdat$", full.names = TRUE)
-file_names
 ext <- tools::file_ext(file_names)     # Extract the file extension (csv, xls, xlsx)
 years<- list.files(path = "PSS/unzip", pattern = "\\.sas7bdat$")%>%
   substr(., 6, 7)
@@ -1529,9 +1423,6 @@ pss_0418 <- lapply(pss_list, function(df) {
 
 vars<-c("P135",	"P140",	"P145",	"P150",	"P155",	"P160",	"P165",	"P170",	"P175",	"P180",	"P185",	"P190",	"P195",	"P200",	"P205",	"P210",	"P215",	"P220",	"P225",	"P230",	"P235",	"P240",	"P245",	"P250",	"P255",	"P260",	"P265",	"P270",	"P275",	"P280",	"P285",	"P290",	"P295",	"P300",	"P305",	"P410",	"P415",	"P645", "LOGR", "HIGR",	"PPIN",	"PCNTY",	"PCNTNM",	"PSTFIP",	"LEVEL", "STTCH_RT", "year")
 
-all(vars %in% names(pss_list[[1]]))
-# For each element in the list, check which vars are missing
-lapply(pss_0418, function(df) setdiff(vars, names(df)))
 
 # pss_0418_names <- lapply(pss_0418, function(df) {
 #   if ("PSTANSI" %in% names(df)) { #rename column only if it exists
@@ -1582,9 +1473,6 @@ for (i in seq_along(pss_0418_cleannames)) {
 }
 
 
-# For each element in the list, check which vars are missing
-lapply(pss_0418_cleannames, function(df) setdiff(vars, names(df)))
-
 pss_0418_reduced <- lapply(pss_0418_cleannames, function(df) {
   df <- df %>% 
     dplyr::select(all_of(vars))%>%
@@ -1612,11 +1500,7 @@ pss0418_GA<-pss0418%>%
 pss0418_test<-pss0418_GA%>%
   filter(is.na(P150))
 
-table(pss0418_test$P145, pss0418_test$P150, useNA = "ifany")
-table(pss0418_test$P415, useNA = "ifany")
 
-#save the data
-write_csv(pss0418_GA, "Data/pss0418_GA.csv")
 saveRDS(pss0418_GA, file = "Data/pss0418_GA.rds")
 ```
 # Certified Personnel (GOSA)
@@ -1625,7 +1509,6 @@ saveRDS(pss0418_GA, file = "Data/pss0418_GA.rds")
 ```{r read files to R list}
 
 file_names <- list.files(path = "certified_personnel", pattern = "\\.csv$", full.names = TRUE)
-file_names
 ext <- tools::file_ext(file_names)     # Extract the file extension (csv, xls, xlsx)
 years <- list.files(path = "certified_personnel", pattern = "\\.csv$")%>%
   substr(., 6, 7)
@@ -1639,7 +1522,6 @@ for (i in seq_along(file_names)) {
   message("Saved: ", years[i])
 }
 
-names(cp_list)
 
 cp1119<-cp_list[1:9]
 
