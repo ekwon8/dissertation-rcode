@@ -1,0 +1,876 @@
+---
+title: "Essay3_DataCleaning"
+output: html_document
+date: "2026-05-14"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+
+# Set the scipen option to a high value to avoid scientific notation
+options(scipen = 999)
+```
+
+
+#loading packages
+```{r R packages, include=FALSE}
+library(haven) 
+library(readr)
+library(data.table)
+library(tidyverse)
+library(dplyr)
+library(tidyr)
+library(foreign)
+library(plm)
+library("psych")
+library("stargazer")
+library("readxl")
+```
+
+## CRCT
+### 2011-2014 data
+```{r Data and merge}
+
+# Set working directory and load necessary library
+setwd("../School District/GADOE/CRCT_bygrade")
+
+library(readxl)  # Load readxl package for Excel file reading
+# List all files matching patterns
+file_names <- list.files(pattern = "*.csv")
+folder_names <- list.dirs(path = ".", full.names = FALSE, recursive = FALSE)
+
+
+# Year 2011-2014
+# Create an empty list to store data frames
+list_1114 <- list()
+
+# Loop through each file name
+for (file in file_names) {
+    if (grepl(".csv", file)) {
+        # Read csv file
+        data <- read.csv(file)
+        list_1114[[file]] <- data
+    } else {
+        # Handle other file types if needed
+        warning(paste("File format not supported for:", file))
+    }
+}
+
+# See if variable names are compatible
+ref_vars <- names(list_1114[[1]]) #reference names
+all_setequal <- sapply(list_1114, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names
+all_setequal
+
+# merge if the have same columns
+crct1114 <- bind_rows(list_1114)
+
+# > names(crct1114)
+#  [1] "LONG_SCHOOL_YEAR"      "SCHOOL_DISTRCT_CD"     "SCHOOL_DSTRCT_NM"      "INSTN_NUMBER"          "INSTN_NAME"           
+#  [6] "ACDMC_LVL"             "SUBGROUP_NAME"         "TEST_CMPNT_TYP_NM"     "NUM_TESTED_CNT"        "DOES_NOT_MEET_CNT"    
+# [11] "MEETS_CNT"             "EXCEEDS_CNT"           "DOES_NOT_MEET_PERCENT" "MEETS_PERCENT"         "EXCEEDS_PERCENT"      
+
+```
+
+```{r Cleaning}
+crct1114_clean <- crct1114 %>%
+  mutate(year = str_sub(LONG_SCHOOL_YEAR, 1, 2) %>% paste0(str_sub(LONG_SCHOOL_YEAR, -2, -1)))%>%
+  rename(grade = ACDMC_LVL,
+         subgroup = SUBGROUP_NAME,
+         subject = TEST_CMPNT_TYP_NM
+         )%>%
+  select(year, everything())%>%
+  mutate(across(10:16, as.numeric),
+         across(1:9, as.character))
+
+tail(crct1114_clean)
+table(crct1114_clean$subgroup)
+```
+
+### 2004-2010 data
+
+```{r data and merge}
+
+# pulling data in a list
+setwd("../School District/GADOE/CRCT_bygrade")
+
+data_list <- list()
+
+## Loop over folders
+for (folder in folder_names) {
+  files <- list.files(path = folder, pattern = "(Reading|Math).*\\.xls$", full.names = TRUE, ignore.case = TRUE)
+
+  for (file in files) {
+    # Extract filename without extension
+    file_name <- sub("^CRCT_", "", tools::file_path_sans_ext(basename(file)))
+    
+    # Combine folder name + file name
+    list_name <- paste0(basename(folder), "_", file_name)
+    
+    # Read the file
+    data <- read_excel(file)
+    
+    # Store in list with combined name
+    data_list[[list_name]] <- data
+  }
+}
+data_list[["CRCT_2009_8_Reading"]] <- read_excel("G:/My Drive/Research/Data/District-level/School District/GADOE/CRCT_bygrade/CRCT_2004/CRCT_8_Reading.XLS")
+# making year, grade, subject variables for each data
+for (name in names(data_list)) {
+  # Extract grade and subject from the name
+  matches <- stringr::str_match(name, "CRCT_(\\d{4})_(\\d+)_([A-Za-z]+)")
+  
+  year <- matches[2]
+  grade <- as.integer(matches[3])       # First capture group = grade
+  subject <- matches[4]                 # Second capture group = subject
+  
+  # Add columns to the data frame]
+  data_list[[name]] <- data_list[[name]] %>%
+    dplyr::mutate(year=year, grade = grade, subject = subject)%>%
+    #seperate SysSchoolID variable e.g., 750:266 into "systemID", "schoolID"
+    tidyr::separate(col = SysSchoolID, into = c("systemID", "schoolID"), sep = ":")%>%
+    # removing subjects in the variable for uniformity
+    rename_with(~ gsub("\\bEnglish\\b", "", .)) %>%
+    rename_with(~ gsub("Mathematics ", "", .))%>%
+    rename_with(~ gsub("\\s+", " ", .)) %>%  # Replace multiple spaces with single space
+    rename_with(~ trimws(.))%>%                  # Trim leading/trailing spaces
+    mutate(
+      across(4:63, as.numeric),
+      across(c(1:3,64:66), as.character
+             )
+      )
+}
+
+for (name in names(data_list)) {
+  data_list[[name]] <- data_list[[name]] %>%
+    select(1:7, 64:66)
+  }
+#somehow the data data_list[["CRCT_2009_8_Math"]] has so many duplicates...
+data_list[["CRCT_2009_8_Math"]]<-data_list[["CRCT_2009_8_Math"]] %>% distinct(systemID, schoolID, SchoolName, .keep_all = TRUE)
+
+#somehow 2009_8_English is not read...
+data_list[["CRCT_2009_8_English"]] <- read_excel("G:/My Drive/Research/Data/District-level/School District/GADOE/CRCT_bygrade/CRCT_2009/CRCT_8_English.xlsx")%>%
+    dplyr::mutate(year = "2009", grade = "8", subject = "English")%>%
+    #seperate SysSchoolID variable e.g., 750:266 into "systemID", "schoolID"
+    tidyr::separate(col = SysSchoolID, into = c("systemID", "schoolID"), sep = ":")%>%
+    # removing subjects in the variable for uniformity
+    rename_with(~ gsub("\\bEnglish\\b", "", .)) %>%
+    rename_with(~ gsub("Mathematics ", "", .))%>%
+    rename_with(~ gsub("\\s+", " ", .)) %>%  # Replace multiple spaces with single space
+    rename_with(~ trimws(.))%>%                  # Trim leading/trailing spaces
+    mutate(
+      across(4:63, as.numeric),
+      across(c(1:3,64:66), as.character
+             )
+      ) %>%
+    select(1:7, 64:66)
+
+#subset the list
+sub_list <- keep_at(data_list, ~ grepl("(3|5|8)_(Reading|Math)", .x))
+# See if variable names are compatible
+ref_vars <- names(sub_list[[2]]) #reference names
+all_setequal <- sapply(sub_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+all_setequal
+all(sapply(data_list, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+
+# merge if the have same columns.
+# bind_rows() is safest as If df2 is missing some columns that df1 has, they’ll be added and filled with NA, and vice versa.
+crct0410 <- rbindlist(sub_list, use.names = FALSE, fill = FALSE)
+summary(crct0410)
+```
+
+```{r clean}
+crct0410_clean <- crct0410 %>%
+  pivot_longer(
+    cols = matches("^(Number Tested|Did Not Meet|Meets|Exceeds)"),
+    names_to = c(".value", "subgroup"),  # .value creates multiple value columns
+    names_pattern = "^(Number Tested|Did Not Meet|Meets|Exceeds) (.+)$"
+  )
+
+names<-rbind(names(crct1114_clean), names(crct0410_clean))
+
+crct0410_clean <-crct0410_clean%>%
+  #rename variables to match crct1114_clean
+  rename(
+    SCHOOL_DISTRCT_CD= systemID,
+    INSTN_NUMBER = schoolID,
+    INSTN_NAME = SchoolName,
+    NUM_TESTED_CNT = `Number Tested`,
+    DOES_NOT_MEET_PERCENT = `Did Not Meet`,
+    MEETS_PERCENT = Meets,
+    EXCEEDS_PERCENT = Exceeds
+    )
+
+```
+```{r somehow 2010 is not read}
+folder <- "../School District/GADOE/CRCT_bygrade/CRCT_2010"
+
+files <- list.files(
+  path       = folder,
+  pattern    = "(3|5|8)_(Math|Reading)\\.xls$",
+  full.names = TRUE
+)
+
+# Read all of them into a named list
+data2010_list <- files %>%
+  set_names(tools::file_path_sans_ext(basename(.))) %>%
+  map(read_excel)
+
+for (name in names(data2010_list)) {
+  # Extract grade and subject from the name
+  matches <- stringr::str_match(name, "CRCT_(\\d+)_([A-Za-z]+)")
+  
+  grade <- as.integer(matches[2])       # First capture group = grade
+  subject <- matches[3]                 # Second capture group = subject
+  
+  # Add columns to the data frame]
+  data2010_list[[name]] <- data2010_list[[name]] %>%
+    dplyr::mutate(
+      year= 2010, 
+      grade = grade, 
+      subject = subject)%>%
+    #seperate SysSchoolID variable e.g., 750:266 into "systemID", "schoolID"
+    tidyr::separate(col = SysSchoolID, into = c("systemID", "schoolID"), sep = ":")%>%
+    rename_with(~ gsub("\\s+", " ", .)) %>%  # Replace multiple spaces with single space
+    rename_with(~ trimws(.))%>%                  # Trim leading/trailing spaces
+    mutate(
+      across(4:63, as.numeric),
+      across(c(1:3,64:66), as.character
+             )
+      )
+}
+
+for (name in names(data2010_list)) {
+  data2010_list[[name]] <- data2010_list[[name]] %>%
+    select(1:7, 64:66)
+}
+
+crct2010 <- rbindlist(data2010_list, use.names = FALSE, fill = FALSE)
+
+crct2010_clean <-crct2010%>%
+  #rename variables to match crct1114_clean
+  rename(
+    SCHOOL_DISTRCT_CD= systemID,
+    INSTN_NUMBER = schoolID,
+    INSTN_NAME = SchoolName,
+    NUM_TESTED_CNT = `Mathematics Number Tested All Students`,
+    DOES_NOT_MEET_PERCENT = `Mathematics Did Not Meet All Students`,
+    MEETS_PERCENT = `Mathematics Meets All Students`,
+    EXCEEDS_PERCENT = `Mathematics Exceeds All Students`
+    )
+
+table(crct2010_clean$subject)
+```
+
+### append crct0410_clean and crct1114_clean
+```{r}
+crct0410_clean<-crct0410_clean%>%
+  filter(
+    subgroup == "All Students"
+    )%>%
+  select(-subgroup)
+crct1114_clean<-crct1114_clean%>%
+  filter(
+    subgroup == "All Students"
+    )%>%
+  select(-subgroup)
+crct2010_clean
+#compare the variables in two datasets
+setdiff(names(crct0410_clean), names(crct1114_clean))
+setdiff(names(crct1114_clean), names(crct0410_clean)) # only differences are "LONG_SCHOOL_YEAR" "SCHOOL_DSTRCT_NM"
+setdiff(names(crct1114_clean), names(crct2010_clean))
+setdiff(names(crct0410_clean), names(crct2010_clean))
+
+#append
+crct0414 <- bind_rows(crct0410_clean, crct2010_clean, crct1114_clean)%>%
+  select(-c("LONG_SCHOOL_YEAR",  "SCHOOL_DSTRCT_NM",  "DOES_NOT_MEET_CNT", "MEETS_CNT", "EXCEEDS_CNT"  ))%>%
+  mutate(
+    subject = case_when(
+      subject == "Mathematics" ~ "Math",
+      TRUE ~ subject
+    )
+  )%>%
+  filter(subject %in% c("Reading", "Math"))
+  
+table(crct0410_clean$subgroup)
+table(crct0414$subject)
+table(crct0414$year)
+# Save a single object
+saveRDS(crct0414, file = "Data/crct0414.rds")
+
+```
+
+```{r clean crct0414}
+crct0414<-readRDS("Data/crct0414.rds")
+GA_Districts_ALLID <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/cleaned/GA_Districts_ALLID.rds")
+
+crct0414_clean <-crct0414%>%
+  # cleaning subgroup & subject names
+  mutate(
+    # MEET_PERCENT = 100-DOES_NOT_MEET_PERCENT,
+    # subgroup = case_when(
+    #   subgroup == "Black or African American" ~ "Black",
+    #   subgroup ==  "Economically Disadvantaged" ~ "EconDisadv", 
+    #   subgroup %in% c("Not Economically Disadv", "Not Economically Disadvantaged") ~ "~EconDisadv",
+    #   TRUE ~ subgroup
+    #   ),
+    # subject = case_when(
+    #   subject == "English Language Arts" ~ "English",
+    #   subject == "Mathematics" ~ "Math",
+    #   TRUE ~ subject
+    #   ),
+    INSTN_NUMBER = as.character(str_pad(INSTN_NUMBER, width = 4, side = "left", pad = "0")),
+    INSTN_NUMBER = if_else(INSTN_NUMBER == "0ALL", "ALL", INSTN_NUMBER),
+    MEET_PERCENT = 100 - DOES_NOT_MEET_PERCENT
+    )%>%
+  filter(
+    grade %in% c("3", "5", "8"),
+    subject %in% c("Reading", "Math"),
+    #only the independent school districts
+    SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID
+    )%>%
+  select(SCHOOL_DISTRCT_CD:subject, MEET_PERCENT)%>%
+  distinct()
+
+saveRDS(crct0414_clean, file = "Data/crct0414_clean.rds")
+
+```
+
+```{r school districts only}
+names(crct0414)
+psych::describe(crct0414_clean)
+skimr::skim(crct0414_clean)
+
+crct0414_clean%>%filter(is.na(SCHOOL_DISTRCT_CD)) #Something with 2009 Math and possibly a school with INSTN_NAME == 76
+crct0414_clean%>%filter(INSTN_NAME == 76)
+crct0414_clean%>%filter(NUM_TESTED_CNT<=10 & !is.na(DOES_NOT_MEET_CNT)) #some schools with 10 students or fewer reported
+crct0414_clean%>%filter(NUM_TESTED_CNT>10 & is.na(DOES_NOT_MEET_CNT)) #schools over 10 all reported (at least in the sample...)
+
+#categorical variables
+table(crct0414_clean$year, crct0414_clean$grade, crct0414_clean$subject, crct0414_clean$subgroup) # what happen to the 8th grade english ???
+crct0414_clean%>%filter(INSTN_NUMBER == "ALL")%>%filter(SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID)%>%select(year)%>%table()
+table(crct0414_clean$grade)
+table(crct0414_clean$subject)
+table(crct0414_clean$subgroup)
+unique(crct0414_clean$subgroup)
+table(crct0414_clean$SCHOOL_DISTRCT_CD)
+table(crct0414_clean$INSTN_NUMBER)
+
+#for school district only
+crct0414_sd <-crct0414_clean%>%
+  #removing rows with NA for SCHOOL_DISTRCT_CD and leaving only school districts
+  filter(INSTN_NUMBER == "ALL")%>%
+  distinct()%>%
+  select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject, MEET_PERCENT)
+
+crct0414_sd%>%distinct(year)
+crct0414_sd%>%filter(is.na(MEET_PERCENT))
+table(crct0414_sd$SCHOOL_DISTRCT_CD)
+length(unique(crct0414_sd$SCHOOL_DISTRCT_CD)) # checking if there is 180 SD
+crct0414_sd%>%filter(is.na(DOES_NOT_MEET_PERCENT))
+jmv::descriptives(  data = crct0414_sd,   formula =  MEET_PERCENT     
+               ~ grade+year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
+
+# Save a single object
+saveRDS(crct0414_sd, file = "Data/crct0414_sd.rds")
+```
+
+```{r for schools only}
+
+#for schools only
+crct0414_sch <-crct0414_clean%>%
+  #removing rows with NA for SCHOOL_DISTRCT_CD and leaving only school districts
+  filter(INSTN_NUMBER != "ALL")%>%
+  distinct()%>%
+  select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject, MEET_PERCENT)
+
+jmv::descriptives(  data = crct0414_sch,   formula = NUM_TESTED_CNT+ DOES_NOT_MEET_PERCENT     
+               ~ grade+year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
+
+# Save a single object
+saveRDS(crct0414_sch, file = "Data/crct0414_sch.rds")
+```
+
+# other outcomes
+```{r}
+base <- "GOSA"   # change to absolute path if needed, e.g. "/path/to/GOSA"
+
+# List immediate subfolders
+subfolders <- list.dirs(base, recursive = FALSE, full.names = TRUE)
+
+data <- list()  # nested list: data[[subfolder]][[filename]]
+
+#WARNING: 2005, 2006 files are all weird. Save as xls instead
+for (sub in subfolders) {
+  sub_name <- basename(sub)
+  data[[sub_name]] <- list()
+
+  files <- list.files(sub, full.names = TRUE,
+                      pattern = "\\.(csv|xlsx|xls)$", ignore.case = TRUE)
+
+  for (f in files) {
+    ext <- tolower(tools::file_ext(f))
+    df <- tryCatch({
+      if (ext == "csv") {
+        read.csv(f, stringsAsFactors = FALSE)
+      } else if (ext %in% c("xlsx", "xls")) {
+        as.data.frame(read_excel(f))   # reads first sheet by default
+      }
+    }, error = function(e) {
+      message(sprintf("✗ Failed %s: %s", f, e$message))
+      NULL
+    })
+
+    if (!is.null(df)) {
+      data[[sub_name]][[tools::file_path_sans_ext(basename(f))]] <- df #tools::file_path_sans_ext(basename(f)) - without extension
+      message(sprintf("✓ Read %s → %d rows x %d cols", f, nrow(df), ncol(df)))
+    }
+  }
+}
+
+```
+## 1) Attendance
+```{r}
+GA_Districts_ALLID <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/cleaned/GA_Districts_ALLID.rds")
+
+Attendance_list<-data[["Attendance"]]
+Attendance_list[[1]]
+
+Attendance_list <- imap(Attendance_list, function(df, name) {
+  i <- which(names(Attendance_list) == name)
+  yr <- stringr::str_match(name, "Attendance_(\\d{4})")[, 2]
+
+  df <- if (i <= 7) {
+    df %>%
+      dplyr::select(1:6) %>%
+      dplyr::mutate(year = yr)
+  } else {
+    df %>%
+      dplyr::select(1:11)
+  }
+})
+
+Attendance_1_7 <- rbindlist(Attendance_list[1:7], use.names = FALSE, fill = FALSE)%>%
+    tidyr::separate(SysSchoolID, into = c("SCHOOL_DSTRCT_CD", "INSTN_NUMBER"), sep = ":") %>%
+    dplyr::rename_with(~ trimws(gsub("\\s+", " ", .)))%>%
+  rename(INSTN_NAME = School.Name,
+         STUDENT_COUNT_ALL = Number.of.Students.All,
+         FIVE_OR_FEWER_PERCENT_ALL = X5.or.Fewer.Days.Absent.All,
+         SIX_TO_FIFTEEN_PERCENT_ALL = X6.to.15.Days.Absent.All,
+         OVER_15_PERCENT_ALL = More.than.15.Days.Absent.All)
+
+Attendance_8_11 <- rbindlist(Attendance_list[8:11], use.names = TRUE, fill = TRUE)%>%
+  mutate(
+    year = paste0("20", substr(LONG_SCHOOL_YEAR, 6, 7)),
+  )%>%
+  select(-c(DETAIL_LVL_DESC, SCHOOL_DSTRCT_NM, GRADES_SERVED_DESC, LONG_SCHOOL_YEAR))
+
+Attendance_all <- rbindlist(list(Attendance_1_7, Attendance_8_11), use.names = TRUE, fill = TRUE)%>%
+  filter(SCHOOL_DSTRCT_CD %in% GA_Districts_ALLID$STID)%>%
+  mutate(
+    INSTN_NUMBER = as.character(str_pad(INSTN_NUMBER, width = 4, side = "left", pad = "0")),
+    INSTN_NUMBER = if_else(INSTN_NUMBER == "0ALL", "ALL", INSTN_NUMBER)
+    )%>%
+  distinct()
+
+saveRDS(Attendance_all, file = "Data/Attendance_all.rds")
+
+Attendance_sd<-Attendance_all%>%filter(INSTN_NUMBER == "ALL")
+Attendance_sch<-Attendance_all%>%filter(INSTN_NUMBER == "ALL")
+
+saveRDS(Attendance_sd, file = "Data/Attendance_sd.rds")
+saveRDS(Attendance_sch, file = "Data/Attendance_sch.rds")
+```
+
+## 2) Graducation rate (4-Year Cohort)
+```{r}
+GraduationRate_list<-data[["GraduationRate"]]
+names(GraduationRate_list[[9]])
+# See if variable names are compatible
+ref_vars <- names(GraduationRate_list[[9]]) #reference names
+all_setequal <- sapply(GraduationRate_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names
+all_setequal
+
+GraduationRate_list <- imap(GraduationRate_list, function(df, name) {
+  i <- which(names(GraduationRate_list) == name)
+  yr <- stringr::str_match(name, "GraduationRate_(\\d{4})")[, 2]
+
+  df <- if (i <= 7) {
+    df %>%
+      dplyr::select(1:5) %>%
+      dplyr::mutate(year = yr)
+  } else {
+    df
+  }
+})
+
+names(GraduationRate_list[[1]])
+names(GraduationRate_list[[4]])
+names(GraduationRate_1_7)
+
+#graduation rate is only for highschool
+
+GraduationRate_1_7 <- rbindlist(GraduationRate_list[1:7], use.names = FALSE, fill = FALSE)%>%
+    tidyr::separate(SysSchoolID, into = c("SCHOOL_DSTRCT_CD", "INSTN_NUMBER"), sep = ":") %>%
+    dplyr::rename_with(~ trimws(gsub("\\s+", " ", .)))%>%
+  filter(SCHOOL_DSTRCT_CD != "ALL",
+         INSTN_NUMBER == "ALL")%>%
+  rename(SCHOOL_DSTRCT_NM = SchoolName,
+         PROGRAM_PERCENT = Graduation.Rate.All.Students,
+         PROGRAM_TOTAL = Number.Taken.All.Students)%>%
+  select(year, SCHOOL_DSTRCT_CD, SCHOOL_DSTRCT_NM, PROGRAM_TOTAL, PROGRAM_PERCENT)
+
+GraduationRate_8_11 <- rbindlist(GraduationRate_list[8:11], use.names = TRUE, fill = TRUE)%>%
+  filter(DETAIL_LVL_DESC == "District",
+         LABEL_LVL_1_DESC == "Grad Rate -ALL Students")%>%
+  mutate(
+    year = paste0("20", substr(LONG_SCHOOL_YEAR, 6, 7)),
+  )%>%
+  select(year, SCHOOL_DSTRCT_CD, SCHOOL_DSTRCT_NM, PROGRAM_TOTAL, PROGRAM_PERCENT)
+
+GraduationRate_sd <- rbindlist(list(GraduationRate_1_7, GraduationRate_8_11), use.names = TRUE, fill = TRUE)%>%
+  filter(SCHOOL_DSTRCT_CD %in% GA_Districts_ALLID$STID)%>%
+  distinct()
+
+saveRDS(GraduationRate_sd, file = "Data/GraduationRate_sd.rds")
+```
+# Independent variables
+
+```{r road files}
+GA_Districts_ALLID <- readRDS("cleaned/GA_Districts_ALLID.rds")
+
+#test and flexibility status
+system_tests_status <- readRDS("Data/system_tests_status.rds")
+head(system_tests_status)
+
+
+#Finance: Own source revenue, Surplus, expenditure per pupil, administrative expenditure
+Fin95_20_clean <- readRDS("Data/Fin95_20_clean.rds") #NCES data
+GA_0419_Finance <- readRDS("Data/GA_0419_Finance.rds") #GOSA data
+names(GA_0419_Finance)
+
+GA_0419_Finance_clean <- GA_0419_Finance%>%
+  select(c("year", "DISTRICT_CODE",
+           "Per FTE Local", "% Local", # own source revenue
+           "Total Expenditure", "Per FTE Total Expenditure", "Total Revenues", "Per FTE Total",
+           "General Administration", "Per FTE General Administration", "School Administration", "Per FTE School Administration"))%>%
+  filter(DISTRICT_CODE %in% GA_Districts_ALLID$STID)%>%
+  rename(rev_local_perFTE = "Per FTE Local", 
+         rev_localp = "% Local",
+         exp_total =  "Total Expenditure", 
+         exp_total_perFTE = "Per FTE Total Expenditure", 
+         rev_total = "Total Revenues", 
+         rev_total_perFTE = "Per FTE Total",
+         exp_admin_gen = "General Administration", 
+         exp_admin_gen_perFTE = "Per FTE General Administration", 
+         exp_admin_sch = "School Administration", 
+         exp_admin_sch_perFTE = "Per FTE School Administration")
+
+#FTE, student demographic: total enrollment, Female, minority, low-income, LEP, disability
+GA_FTE_0419 <- readRDS("Data/GA_FTE_0419.rds") #GOSA data
+head(GA_FTE_0419)
+names(GA_FTE_0419) #  "year", "school_dstrct_cd", "fte", "fte_male", "pct_black", "pct_hispanic", "pct_lep", "pct_ed", "pct_swd", "pct_gifted", "pct_grade1_3"
+
+GA_FTE_0419_clean <- GA_FTE_0419 %>%
+  select(c("year", "school_dstrct_cd", "fte", "fte_male", "pct_black", "pct_hispanic", "pct_lep", "pct_ed", "pct_swd", "pct_gifted", "pct_grade1_3"))%>%
+  mutate(pct_male = fte_male/fte*100)%>%
+  select(-fte_male)
+  
+#NCES file: student teacher ratio, capital outlay, # ofadministors, enrollmemt, % of charter schools, locale, wage, capital outlay, expenditure per pupil
+NCES0419 <- readRDS("Data/NCES0419.rds")
+names(NCES0419) 
+# "year", "LEAID", "FIPS", "STID", "enrollment", "teachers_k", "teachers_e", "teachers_s",
+# "admin_LEA", "adminsup_LEA", "admin_school", "adminsup_school"
+# "pubschools", "charschools" ("cur_private"        "cur_charter")
+# "locale"
+# "salary_genadmin"    "salary_schooladmin" #administrator salaries
+# "salary_istr" "salary_teacher_reg" "salary_teacher_spe" "salary_teacher_voc" "salary_teacher_oth" #teacher salaries
+# "TOTALREV", "TLOCREV", "proptax" # own-source revenue
+# "TCURELSC", "TOTALEXP", "TCAPOUT" # capital outlay
+NCES0419%>%
+  mutate(LOCREVp = TLOCREV/TOTALREV*100,
+         LOCREV_perpupil = TOTALREV/enrollment)%>%
+  select("year", "LEAID", enrollment, LOCREVp, LOCREV_perpupil)%>%
+  filter(if_any(everything(), is.na))
+
+NCES0419_clean <- NCES0419%>%
+  mutate(teachers_k12 = teachers_k + teachers_e + teachers_s,
+         admin_LEA_total = admin_LEA + adminsup_LEA,
+         admin_sch_total = admin_school + adminsup_school,
+         charterschool_p = charschools/pubschools*100
+         )%>%
+  select(c(
+    "year", "LEAID",
+    "enrollment", "teachers_k", "teachers_e", "teachers_s", "teachers_k12",
+    "admin_LEA_total", "admin_sch_total",
+    "charterschool_p",
+    "locale", "ptr", "FTEteachers",
+    "salary_genadmin",    "salary_schooladmin", #administrator salaries
+    "salary_teacher_reg", "salary_teacher_spe", "salary_teacher_voc", "salary_teacher_oth",  #teacher salaries
+    "TOTALREV", "TLOCREV", # own-source revenue
+    "TCURELSC", "TCURINST", "TOTALEXP", "TCAPOUT" # capital outlay
+    ))
+
+skimr::skim(NCES0419_clean)
+skimr::skim(NCES0419)
+head(NCES0419)
+
+# BEA, BLS files
+GA_LEA_econ0419 <- readRDS("cleaned/GA_LEA_econ0419.rds")
+names(GA_LEA_econ0419) 
+skimr::skim(GA_LEA_econ0419)
+head(GA_LEA_econ0419)
+
+GA_LEA_econ0419_clean <- GA_LEA_econ0419
+```
+
+```{r covariates}
+system_status <- readRDS("Data/system_status.rds")
+
+covariates<-GA_LEA_econ0419_clean%>%
+  left_join(NCES0419_clean, by = c("year", "LEAID") )%>%
+  left_join(GA_FTE_0419_clean, by = c("year", "STID" = "school_dstrct_cd"))%>%
+  left_join(GA_0419_Finance_clean, by = c("year", "STID" = "DISTRICT_CODE"))%>%
+  left_join(system_status%>%select(year, STID, SWSS, charter), by = c("year", "STID")) %>%
+  mutate(contract = if_else(charter == "1" | SWSS == "1", 1, 0))%>%
+  arrange(year, STID)%>%
+  mutate(
+    city = case_when(
+      locale %in% c("1-Large city", "2-Midsize city",   "3-Urban fringe of large city", "4-Urban fringe of midsize city",
+                    "11-City: Large",  "12-City: Mid-size", "13-City: Small" ) ~ 1,
+      TRUE ~ 0
+    ), 
+    TOTALREV_pp = TOTALREV/enrollment,
+    TLOCREV_p = TLOCREV/TOTALREV*100,
+    TCURELSC_pp = TCURELSC/enrollment,
+    TCURINST_pp = TCURINST/enrollment,
+    TCAPOUT_pp = TCAPOUT/enrollment,
+    ptr2 = enrollment/teachers_k12,
+    salary_teacher = salary_teacher_reg/teachers_k12
+  )%>%
+  select(
+  c(
+     year:NAME_GA,
+     personalincome_percapita, enrollment, teachers_k12, admin_LEA_total, admin_sch_total, city, salary_teacher_reg, ptr, ptr2, salary_teacher, charterschool_p, 
+     TOTALREV_pp, TLOCREV_p, TCURELSC_pp, TCURINST_pp, TCAPOUT_pp,
+     pct_black, pct_lep, pct_ed, pct_swd,
+     SWSS, charter, contract
+  )
+)%>%
+  mutate(across(personalincome_percapita:pct_swd, as.numeric))%>%
+  distinct()%>%
+  filter(
+    as.numeric(year)>=2004,
+    as.numeric(year)<=2014
+         )
+
+skimr::skim(covariates)
+```
+
+```{r Inflation adjusted (CPI)}
+CPI_ALLurban_0020 <- readRDS("Data/CPI_ALLurban_0020.rds")%>%
+  mutate(Year = as.character(Year))
+```
+
+```{r Inflation adjusted (CPI): nominal to real}
+# real = nominal * current CPI/past CPI
+names(Essay3_all)
+
+covariates_real <- covariates %>%
+  left_join(CPI_ALLurban_0020, by = c("year"="Year"))%>%
+  mutate(cvt = 236.736/cpi_u_annual, # 236.736 = 2014 CPI
+         across(
+           c(personalincome_percapita, salary_teacher, TOTALREV_pp, TCURELSC_pp, TCURINST_pp, TCAPOUT_pp),  ~ . * cvt,
+    .names = "{.col}_real" ))%>%
+  select(-c(cpi_u_annual, cvt, personalincome_percapita, salary_teacher, TOTALREV_pp, TCURELSC_pp, TCURINST_pp, TCAPOUT_pp))
+```
+#outcome vars
+```{r outcome variables}
+crct0414_sd <- readRDS("Data/crct0414_sd.rds")
+Attendance_sd<-readRDS("Data/Attendance_sd.rds")
+GraduationRate_sd<-readRDS("Data/GraduationRate_sd.rds")
+
+crct0414_sd%>%
+  select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject,  MEET_PERCENT)%>%
+  distinct()%>%
+  pivot_wider(
+    names_from  = c(subject, grade),
+    values_from = MEET_PERCENT,
+    names_sep   = "_"
+  )%>% 
+  filter(if_any(Math_3:Reading_8, is.na)) 
+
+
+skimr::skim(outcomes)
+
+outcomes<-crct0414_sd%>%
+  select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject,  MEET_PERCENT)%>%
+  distinct()%>%
+  pivot_wider(
+    names_from  = c(subject, grade),
+    values_from = MEET_PERCENT,
+    names_sep   = "_"
+  )%>%
+  left_join(Attendance_sd%>%select(year, SCHOOL_DSTRCT_CD, FIVE_OR_FEWER_PERCENT_ALL)%>%rename(attendancerate_fiveorfewer = FIVE_OR_FEWER_PERCENT_ALL), by =c("year","SCHOOL_DISTRCT_CD" = "SCHOOL_DSTRCT_CD"))%>%
+  left_join(GraduationRate_sd%>%select(year, SCHOOL_DSTRCT_CD, PROGRAM_PERCENT)%>%rename(graduationrate = PROGRAM_PERCENT), by =c("year","SCHOOL_DISTRCT_CD" = "SCHOOL_DSTRCT_CD"))%>%
+  mutate(across(Math_3:graduationrate, as.numeric))%>%
+  distinct()
+
+skimr::skim(outcomes)
+
+```
+# merging all files
+```{r combine data}
+Essay3<-covariates_real%>%
+  left_join(outcomes%>%rename(STID = SCHOOL_DISTRCT_CD), by = c("year", "STID"))%>%
+  filter(
+    as.numeric(year)>=2004, as.numeric(year)<=2014
+    )
+
+Essay3_leads<-Essay3%>%
+  group_by(STID) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(across(NUM_TESTED_CNT_3_English:graduationrate,
+                list(lead1 = ~ dplyr::lead(., 1),
+                     lead2 = ~ dplyr::lead(., 2),
+                     lead3 = ~ dplyr::lead(., 3)),
+                .names = "{.col}_{.fn}")) %>%
+  mutate(
+    ever_SWSS = as.integer(any(SWSS == 1, na.rm = TRUE)),
+    missing_crct = as.integer(any(if_any(NUM_TESTED_CNT_3_English:MEET_PERCENT_8_English, is.na))),
+    missing_graduation = as.integer(any(if_any(graduationrate, is.na)))
+         ) %>%
+  ungroup()
+
+saveRDS(Essay3_leads, file = "cleaned/Essay3_leads.rds")
+write_dta(Essay3_leads, path = "cleaned/Essay3_leads.dta")
+
+skimr::skim(Essay3_leads)
+table(Essay3_leads$ever_SWSS)
+```
+
+#------------------------------ old data ----------------------------------
+
+```{r data}
+Essay3_all <- readRDS("cleaned/Essay3_all.rds")
+names(Essay3_all)
+
+Essay3_all<-Essay3_all%>%
+  select(year:NAME_LEA, SWSS, charter, grade, subject, "DOES_NOT_MEET_PERCENT")%>%
+  filter(grade != "12",
+         as.numeric(year) < 2015)%>%
+  rename(IE2=SWSS)%>%
+  mutate(MEET_PERCENT = 100 - DOES_NOT_MEET_PERCENT)
+
+# #flaggin ever treated groups
+# charter_ids <- Essay3_all %>%
+#   filter(charter == 1) %>%
+#   distinct(LEAID) %>%
+#   pull(LEAID)
+# 
+# IE2_ids <- Essay3_all %>%
+#   filter(IE2 == 1) %>%
+#   distinct(LEAID) %>%
+#   pull(LEAID)
+# 
+# Essay3_all<-Essay3_all%>%
+#   mutate(all_treated = ifelse(LEAID %in% charter_ids, "Charter System", ifelse(LEAID %in% IE2_ids, "IE2", "Status Quo")),
+#          charter_treated = ifelse(LEAID %in% charter_ids, 1, 0),
+#          IE2_treated = ifelse(LEAID %in% IE2_ids, 1, 0))
+# 
+# #check if all correct
+# table(Essay3_all$all_treated, Essay3_all$charter_treated, useNA = "ifany")
+
+
+z_score_data <- Essay3_all %>%
+  group_by(grade, subject, year) %>%
+  mutate(z_score = as.numeric(scale(MEET_PERCENT)))%>%
+  group_by(year, LEAID)%>%
+  mutate(avg_z_score = mean(z_score, na.rm = TRUE))%>%
+  ungroup()
+
+rank <- Essay3_all %>%
+  group_by(grade, subject, year) %>%
+  summarise(
+    sd = sd(MEETS_PERCENT, na.rm = TRUE),
+    mean = mean(MEETS_PERCENT, na.rm = TRUE),
+    median = median(MEETS_PERCENT, na.rm = TRUE),
+    .groups = "drop"
+  )%>%
+  filter(grade == "3" & subject == "Math")%>%
+  summarise(
+    avg_sd   = mean(sd, na.rm = TRUE),
+    avg_mean = mean(mean, na.rm = TRUE),
+    avg_median = mean(median, na.rm = TRUE)
+  )
+
+Essay3_all1<-z_score_data%>%
+  select(-DOES_NOT_MEET_PERCENT, z_score, avg_z_score)%>%
+  pivot_wider(
+    id_cols = c(year:charter),
+    names_from = c(subject, grade),
+    names_sep = "_",
+    values_from = c(MEET_PERCENT)
+  )%>%
+  arrange(STID, year) %>%
+  group_by(STID) %>%
+  mutate(
+    charter_lag1 = dplyr::lag(charter, 1),
+    charter_lag2 = dplyr::lag(charter, 2),
+    charter_lag3 = dplyr::lag(charter, 3),
+    IE2_lag1 = dplyr::lag(IE2, 1),
+    IE2_lag2 = dplyr::lag(IE2, 2),
+    IE2_lag3 = dplyr::lag(IE2, 3)
+    ) %>%
+  ungroup()%>%
+  mutate(
+    charter_lag1 = replace_na(charter_lag1 , 0),
+    charter_lag2 = replace_na(charter_lag2 , 0),
+    charter_lag3 = replace_na(charter_lag3 , 0),
+    IE2_lag1 = replace_na(IE2_lag1 , 0),
+    IE2_lag2 = replace_na(IE2_lag2 , 0),
+    IE2_lag3 = replace_na(IE2_lag3 , 0)
+    )
+
+Essay3_cov<-Essay3_all1%>%
+  left_join(covariates_real%>%select(-c(STCOUNTY:NAME_GA, SWSS:contract)), by = c("year", "LEAID"))%>%
+  left_join(outcomes%>%select(-c(INSTN_NAME, Math_3, Math_5, Math_8))%>%rename(STID = SCHOOL_DISTRCT_CD), by = c("year", "STID"))%>%
+  filter(
+    as.numeric(year)>=2004, as.numeric(year)<=2014
+    )%>%
+  group_by(STID) %>%
+  mutate(
+    ever_charter = as.integer(any(charter == 1, na.rm = TRUE)),
+    ever_charter_lag1 = as.integer(any(charter_lag1 == 1, na.rm = TRUE)),
+    ever_charter_lag2 = as.integer(any(charter_lag2 == 1, na.rm = TRUE)),
+    ever_charter_lag3 = as.integer(any(charter_lag3 == 1, na.rm = TRUE)),
+    ever_IE2 = as.integer(any(IE2 == 1, na.rm = TRUE)),
+    ever_IE2_lag1 = as.integer(any(IE2_lag1 == 1, na.rm = TRUE)),
+    ever_IE2_lag2 = as.integer(any(IE2_lag2 == 1, na.rm = TRUE)),
+    ever_IE2_lag3 = as.integer(any(IE2_lag3 == 1, na.rm = TRUE)),
+    missing_crct = as.integer(any(if_any(c(Math_3, Math_5, Math_8, Reading_3:Reading_8), is.na))),
+    missing_graduation = as.integer(any(if_any(graduationrate, is.na)))
+         ) %>%
+  ungroup()%>%
+  select(-c( admin_LEA_total, admin_sch_total, ptr, English_3, English_5, English_8))
+
+Essay3_cov%>%filter(if_any(c(Math_3, Math_5, Math_8, Reading_3:Reading_8), is.na))
+
+crct_vars <- c("Reading_3","Reading_5","Reading_8",
+               "Math_3",   "Math_5",   "Math_8")
+z_vars <- paste0("z_", crct_vars)
+
+Essay3_cov <- Essay3_cov %>%
+  group_by(year) %>%
+  mutate(across(all_of(crct_vars),
+                ~ as.numeric(scale(.x)),
+                .names = "z_{.col}")) %>%
+  ungroup() %>%
+  mutate(z_avg = rowMeans(across(all_of(z_vars)), na.rm = TRUE),
+         z_avg = ifelse(is.nan(z_avg), NA_real_, z_avg),
+         crct_avg = rowMeans(across(all_of(crct_vars)), na.rm = TRUE),
+         crct_avg = ifelse(is.nan(crct_avg), NA_real_, crct_avg))
+
+sapply(Essay3_cov, function(x) sum(is.na(x)))
+saveRDS(Essay3_cov, file = "cleaned/Essay3_cov.rds")
+write_dta(Essay3_cov, "Stata/Essay3_cov.dta")
+```

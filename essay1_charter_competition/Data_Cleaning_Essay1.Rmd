@@ -1,0 +1,1052 @@
+---
+title: "Data Cleaning for Chapter 2 (Essay 1)"
+author: "Eun Joo Kwon"
+date: "2026-09-08"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+#loading packages
+```{r R packages, include=FALSE}
+library(haven) 
+library(readr)
+library(data.table)
+library(tidyverse)
+library(dplyr)
+library(tidyr)
+library(foreign)
+library(plm)
+library("psych")
+library("stargazer")
+library("readxl")
+```
+
+
+#-------------------------------------------INDEPENDENT VARIABLE-------------------------------------------
+
+## 1. Charter enrollment loss
+```{r enrollment loss}
+enrollmentloss<-read_csv("../../School-level/Charter School Annual Report/enrolledincharter.csv",
+                         col_types = "ccd")
+
+GA_Districts_ALLID <- readRDS("cleaned/GA_Districts_ALLID.rds")
+
+enrollmentloss_unique<-enrollmentloss %>%
+  distinct(System)
+
+enrollmentloss %>%
+  group_by(Year) %>% #there is only 151 school districts in 2015 data
+  summarise(group_count = n(), .groups = "drop") %>%
+  arrange(desc(group_count))
+
+write.csv(enrollmentloss_unique, "../../School-level/Charter School Annual Report/enrollmentloss_unique.csv", row.names = FALSE)
+
+#mutate GA_Districts_ALLID
+GA_Districts_annualreport<-GA_Districts_ALLID%>%
+  mutate(NAME_ANNUALREPORT = str_remove(NAME_LEA, regex("\\s*school district\\s*$", ignore_case = TRUE)) %>%
+                   str_squish())%>%
+  mutate(
+    NAME_ANNUALREPORT = case_when(
+      NAME_ANNUALREPORT == "Decatur City" ~ "City Schools of Decatur",
+      NAME_ANNUALREPORT == "Dalton City"  ~ "Dalton Public Schools",
+      NAME_ANNUALREPORT == "Atlanta City" ~ "Atlanta Public Schools",
+      NAME_ANNUALREPORT == "Dougherty" ~ "Dougherty County",
+      TRUE ~ NAME_ANNUALREPORT
+    )
+  )%>%
+  mutate(NAME_ANNUALREPORT = tolower(NAME_ANNUALREPORT))%>%
+  select(NAME_ANNUALREPORT, LEAID, STID)
+
+
+enrollmentloss_SDID<-enrollmentloss %>%
+  filter(Year<2020)%>%
+  mutate(System = tolower(System)) %>%
+  left_join(
+    GA_Districts_annualreport,
+    by = c("System" = "NAME_ANNUALREPORT")
+  )%>%
+  select(-c(System, LEAID))
+
+```
+## 2. Charter enrollment share
+```{r Data: a list of GA schools (2009-2019)}
+GA_schools_0919 <- read_csv("Data/GA_schools_0919.csv", 
+                                   col_types = cols(`School ID (12-digit) - NCES Assigned [Public School] Latest available year` = col_character()))
+GA_schools_0919_detail <- read_excel("Data/GA_schools_0919_detail.xlsx")
+
+#change "\x86" to NAs
+GA_schools_0919[GA_schools_0919 == "\x86"] <- NA
+GA_schools_0919_detail[GA_schools_0919_detail == "†"] <- NA
+
+head(GA_schools_0919)
+```
+
+
+```{r cleaning the GA_schools_0919_detail data}
+
+GA_schools_0919_detail_clean<-GA_schools_0919_detail%>%
+  select(-c(2, 4:14))%>%
+  mutate(across(everything(), ~gsub("GA-","", .)),
+         across(contains("State School ID"), ~ sub(".*-", "", .))
+         )
+
+#As school changes its status - Agency & School ID changes a lot - year by year
+  # # taking values across the column, only unique values
+  # rowwise() %>%
+  # mutate(school = paste(unique(na.omit(c_across(contains("State School ID")))), collapse = "; "),
+  #        LEA = paste(unique(na.omit(c_across(contains("State Agency ID")))), collapse = "; ")
+  #        ) %>%
+  # ungroup()%>%
+  # separate(school, into = c("school_1", "school_2", "school_3"), sep = "; ", fill = "right")%>%
+  # separate(LEA, into = c("LEA_1", "LEA_2", "LEA_3"), sep = "; ", fill = "right")
+
+```
+
+```{r leftjoin the two}
+
+GA_schools_0919_joined<-GA_schools_0919%>%
+  left_join(GA_schools_0919_detail_clean, by = c("School Name", "School ID (12-digit) - NCES Assigned [Public School] Latest available year"))
+  # rename(Name = "School Name",
+  #        NCESID12 = "School ID (12-digit) - NCES Assigned [Public School] Latest available year",
+  #        Agency = "Agency_Name")%>%
+  # select(-c("Agency Name [Public School] 2018-19":"Agency Name [Public School] 2008-09"))
+
+names(GA_schools_0919_joined)
+
+```
+
+```{r sample test: (1) Agency Type}
+## (1) Agency Type:
+# 1-Regular local school district that is NOT a component of a supervisory union (include)
+# 4-Regional Education Service Agency (RESA) 
+# 5-State agency providing elementary and/or secondary level instruction (exclude) 
+# 7-Independent Charter District(include)
+# 8-Other education agencies (include)
+
+cols <- names(GA_schools_0919_joined)[26:36]
+lapply(cols, function(cn) table(GA_schools_0919[[cn]]))
+
+# 4-Regional Education Service Agency (RESA) - EXCLUDE
+GA_schools_0919_joined%>%
+  filter(if_any(c(26:36),
+                ~ . == "4-Regional Education Service Agency (RESA)"))
+
+# 5-State agency providing elementary and/or secondary level instruction
+# : YOUTH DETENTION CENTER, Youth development center, for the deaf and blind -> EXCLUDE
+GA_schools_0919_joined%>%
+  filter(if_any(c(26:36),
+                ~ . == "5-State agency providing elementary and/or secondary level instruction"))
+
+# 7-Independent Charter District: state charter schools -> INCLUDE
+# Three schools in Warren County in 2012 is wrongly flagged as charter schools & 7-Independent Charter District - !!CORRECTION NEEDED!!
+GA_schools_0919_joined%>%
+  filter(if_any(c(26:36),
+                ~ . == "7-Independent Charter District"),
+         if_any(c(37:47), ~ . == "1-Yes"))
+
+# 8-Other education agencies (include): only MOUNTAIN EDUCATION HIGH SCHOOL only 8 in 2010 - !!CORRECTION NEEDED!!
+GA_schools_0919_joined%>%
+  filter(if_any(c(26:36),
+                ~ . == "8-Other education agencies"))
+
+```
+
+```{r GA_schools_0919 data cleaning 1: Agency Type}
+
+GA_schools_0919_clean1 <- GA_schools_0919_joined%>%
+  # first, removing all the schools with "5-State agency providing elementary and/or secondary level instruction" in any year
+  # this gives error: filter(!if_any(26:36, ~ . == "5-State agency providing elementary and/or secondary level instruction"))
+  filter(!if_any(26:36, ~ !is.na(.) & . %in% c("4-Regional Education Service Agency (RESA)", "5-State agency providing elementary and/or secondary level instruction") ))%>%
+  # Correct the three schools in Warren County in Agency Type [District] 2011-12 (1-Regular local school district that is NOT a component of a supervisory union); Charter School [Public School] 2011-12 (2-No)
+    mutate(
+    `Agency Type [District] 2011-12` = if_else(
+      `Agency Name [Public School] 2018-19` == "Warren County",
+      "1-Regular local school district that is NOT a component of a supervisory union",
+      `Agency Type [District] 2011-12`),
+    `Charter School [Public School] 2011-12` = if_else(
+      `Agency Name [Public School] 2018-19` == "Warren County",
+      "2-No",
+      `Charter School [Public School] 2011-12`)
+    )%>%
+  # correct the `Agency Type [District] 2009-10` of Mountain education school to "7-Independent Charter District"
+  mutate(
+    `Agency Type [District] 2009-10` = if_else(
+      `School ID (12-digit) - NCES Assigned [Public School] Latest available year` == "130021403723",
+      "7-Independent Charter District",
+      `Agency Type [District] 2009-10`)
+    )
+
+cols <- names(GA_schools_0919_clean1)[26:36]
+lapply(cols, function(cn) table(GA_schools_0919_clean1[[cn]])) # now there are only two types 1-Regular local school district that is NOT a component of a supervisory union ;7-Independent Charter District 
+
+# saveRDS(GA_schools_0919_clean1, file = "Data/GA_schools_0919_clean1.rds")
+```
+#### 2-1. State Charter Share
+
+```{r with only "7-Independent Charter District" samples}
+
+GA_schools_0919_clean1<- readRDS("Data/GA_schools_0919_clean1.rds") 
+
+# filter only "7-Independent Charter District"
+GA_schools_0919_charterdist <- GA_schools_0919_clean1%>%
+  filter(if_any(26:36, ~ . == "7-Independent Charter District")) #38 state charter schools
+
+# make it longer to see the data structure
+GA_schools_0919_charterdist_long <- GA_schools_0919_charterdist%>%
+  mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+  pivot_longer(
+    cols = matches("\\d{4}-\\d{2}$"),
+    names_to = c("variable", "Year"),
+    names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = str_remove(variable, "\\s\\[.*\\]$"),
+    Year = paste0(str_extract(Year, "^\\d{2}"), 
+                   str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+         )%>%
+  pivot_wider(names_from = variable, values_from = value)%>%
+  filter(!is.na(`Agency Name`))
+
+names(GA_schools_0919_charterdist_long)
+table(GA_schools_0919_charterdist_long$`School Type`) # 1-Regular school 2-Special education school
+table(GA_schools_0919_charterdist_long$`Agency Type`) # Only 7-Independent Charter District
+table(GA_schools_0919_charterdist_long$`Charter School`) # There are 10 nos
+table(GA_schools_0919_charterdist_long$`Shared Time School`) # No school is shared time school
+table(GA_schools_0919_charterdist_long$`Virtual School Status`) # Not a virtual school (I need to make sure the original is like that too)
+table(GA_schools_0919_charterdist_long$`Virtual School Status (SY 2016-17 onward)`) #GEORGIA CONNECTIONS ACADEMY (130022704031), GEORGIA CYBER ACADEMY (130023204148), GRADUATION ACHIEVEMENT CENTER CHARTER HIGH SCHOOL (130023104095)
+
+# School type
+GA_schools_0919_charterdist_long%>%filter(`School Type` == "2-Special education school")%>% arrange(Year) #only during 2009-2014
+
+# Charter school 10 NOs !!CHECK!! - ONLY in 2016, make a variable 'StateCharter' instead after filtering the ones with NA in the total enrollment
+state_nocharter <- GA_schools_0919_charterdist%>%filter(if_any(37:47, ~ . == "2-No"))%>%select(c(`School Name`, `School ID (12-digit) - NCES Assigned [Public School] Latest available year`, 37:47)) #9 schools are no charter schools in the sample
+
+#Virtual Schools: three virtual schools are flagged as Not a virtual schools during 2014-6, EXCLUDE THOSE SCHOOLS
+GA_schools_0919_charterdist%>%filter(if_any(59:64, ~ . == "FULLVIRTUAL"))
+
+```
+
+```{r state charter dataset}
+GA_schools_0919_SC <- GA_schools_0919_clean1%>%
+  filter(if_any(26:36, ~ . == "7-Independent Charter District"),
+         !if_any(59:64, ~ !is.na(.) & . == "FULLVIRTUAL")) #35 non-virtual, no shared time state charter schools
+
+
+# make it longer to see the data structure
+GA_schools_0919_SC_long <- GA_schools_0919_SC%>%
+  mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+  pivot_longer(
+    cols = matches("\\d{4}-\\d{2}$"),
+    names_to = c("variable", "Year"),
+    names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = str_remove(variable, "\\s\\[.*\\]$"),
+    Year = paste0(str_extract(Year, "^\\d{2}"), 
+                   str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+         )%>%
+  pivot_wider(names_from = variable, values_from = value)%>%
+  filter(!is.na(`Agency Name`))%>%
+  mutate(SC = 1)%>% # new variable for State Charter flag
+  filter(!is.na(`Total Students, All Grades (Excludes AE)`)) # only one with total enrollment
+
+GA_schools_0919_SC_long %>%
+  select(1, 3, 4, 12, 13:15) %>%
+  group_by(Year) %>%
+  summarize(
+    enrollment = as.numeric(`Total Students, All Grades (Excludes AE)`),
+    Total_Students = sum(enrollment, na.rm = TRUE),
+    schools = n()
+  ) %>%
+  ungroup()%>%
+  distinct(Year, Total_Students, schools)
+```
+
+### (1) Add state charter school competition zones
+```{r state charter school location}
+# data1: charter school long, lat, address
+GA_schools_0919_location <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/GA_schools_0919_location.csv", 
+    col_types = cols(`State Name [Public School] Latest available year` = col_skip(), 
+        `School ID (12-digit) - NCES Assigned [Public School] Latest available year` = col_character(), 
+        `Agency ID - NCES Assigned [Public School] Latest available year` = col_character()))
+
+GA_schools_0919_location[GA_schools_0919_location == "†"] <- NA
+head(GA_schools_0919_location)
+
+# data2: charter school attendance zone
+StateCharterLocation <- read_excel("G:/My Drive/Dissertation/Chapter 2/Data/StateCharterLocation.xlsx", 
+                                     sheet = "Withoutcompletion", 
+                                     col_types = c("text", "text", "text", "text", "text", "text", "text", "text", "text", "text", "text", "skip", "skip"))%>%
+  mutate(Year_plus1 = as.character(as.numeric(Year_annualreport)+1))
+
+# data3: school district information
+# GA_Districts_ALLID <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/cleaned/GA_Districts_ALLID.rds")
+# write_csv(GA_Districts_ALLID, "C:/Users/Eun Joo Kwon/Downloads/GA_Districts_ALLID.csv")
+# write_csv(GA_schools_0919_SC, "C:/Users/Eun Joo Kwon/Downloads/GA_schools_0919_SC.csv")
+# 
+# GA_Districts_wide <- GA_Districts_ALLID%>%
+#   select(5)%>%
+#   mutate(missing = NA)%>%
+#   pivot_wider(
+#     names_from  = NAME_LEA,
+#     values_from = missing
+#   )
+
+# make data1 long
+GA_schools_0919_location_long <- GA_schools_0919_location%>%
+  #chage some school information missing in 2012 (somehow)
+              mutate( `Location Address 1 [Public School] 2011-12` = if_else(
+      `School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% c("130022004008", "130021904011", "130021503748"),
+      `Location Address 1 [Public School] 2010-11`,
+      `Location Address 1 [Public School] 2011-12`
+    ),
+    `Longitude [Public School] 2011-12` = if_else(
+      `School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% c("130022004008", "130021904011", "130021503748"),
+      `Longitude [Public School] 2010-11`,
+      `Longitude [Public School] 2011-12`
+    ),
+    `Latitude [Public School] 2011-12` = if_else(
+      `School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% c("130022004008", "130021904011", "130021503748"),
+      `Latitude [Public School] 2010-11`,
+      `Latitude [Public School] 2011-12`
+    )
+  )%>%
+  mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+  pivot_longer(
+    cols = matches("\\d{4}-\\d{2}$"),
+    names_to = c("variable", "Year"),
+    names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = str_remove(variable, "\\s\\[.*\\]$"),
+    Year = paste0(str_extract(Year, "^\\d{2}"), 
+                   str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+         )%>%
+  pivot_wider(names_from = variable, values_from = value)%>%
+  filter(!is.na(Latitude))
+
+StateCharterLocation_joined<-StateCharterLocation%>%
+  left_join(GA_schools_0919_location_long, 
+  by = c("Year_annualreport" = "Year", "NCESID12" = "School ID (12-digit) - NCES Assigned [Public School] Latest available year"))%>%
+  filter(Year_annualreport > 2008)%>%
+  filter(!is.na(Latitude))%>%
+  select(1:4,15,16)
+
+names(StateCharterLocation_joined)
+
+# saveRDS(StateCharterLocation_joined, , file = "Data/StateCharterLocation_joined.rds")
+```
+
+```{r makeing 5-mile radius buffer}
+# install.packages("sf")
+library(sf) 
+library(units)
+
+geo_statecharters <- st_as_sf(StateCharterLocation_joined, coords = c("Longitude", "Latitude"), crs = 4326, remove = FALSE)
+geo_statecharters_meter <- st_transform(geo_statecharters, 26917) #change degree -> meters
+
+buffer5 <- set_units(5, "miles")  # units object
+buffer_5 <- st_buffer(geo_statecharters_meter, dist = buffer5)
+buffer_5
+```
+
+```{r GA school district polygons}
+library(tigris)
+
+options(tigris_use_cache = TRUE)
+
+# Georgia unified school districts
+ga_unsd <- school_districts(state = "13", type = "unified", year = 2019, class = "sf") %>%
+  select(GEOID, NAME)
+
+ga_unsd_meter <- st_transform(ga_unsd, 26917) #transfrom in meters
+
+ga_unsd_meter
+
+# saveRDS(ga_unsd_meter, , file = "Data/ga_unsd_meter.rds")
+```
+
+```{r commuting zone (intersecting)}
+
+# (optional but recommended) ensure valid geometries
+options(scipen = 999) #turn scientific numbers off...
+
+ga_unsd_meter  <- st_make_valid(ga_unsd_meter)
+buffer_5       <- st_make_valid(buffer_5)
+
+# intersect of 5mile radius buffer and each county polygon
+overlap <- st_intersection(
+  buffer_5 %>% select(NCESID12, Year_annualreport, Name),     # buffer polygons
+  ga_unsd_meter %>% select(GEOID, NAME)  # district polygons
+) %>%
+  mutate(
+    overlap_m2 = as.numeric(st_area(geometry)),
+    overlap_sqmi = overlap_m2 / (1609.344^2) # change squared meters to squared miles
+  ) %>%
+  st_drop_geometry()
+
+# calculate students per area
+GA_LEAs_ALLID_0419 <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/cleaned/GA_LEAs_ALLID_0419.rds")
+NCES0419 <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/Data/NCES0419.rds")
+
+GA_LEAs_enrollment_sqmi_0419<-GA_LEAs_ALLID_0419%>%
+  select(year, LEAID, STID, NAME_LEA, landarea)%>%
+  left_join(NCES0419%>%select(year, LEAID, enrollment), by = c("year", "LEAID"))%>%
+  mutate(enrollment_sqmi = enrollment/landarea)
+
+# add students per area
+overlap_sqmi <- overlap%>%
+  left_join(GA_LEAs_enrollment_sqmi_0419%>%select(year, LEAID, STID, enrollment_sqmi), by = c("Year_annualreport" = "year", "GEOID" = "LEAID"))%>%
+  #enrollment per squaure mile
+  mutate(overlap_enrollment = overlap_sqmi * enrollment_sqmi)%>%
+  rename(year = Year_annualreport)%>%
+  select(year, NCESID12, Name, GEOID, STID, NAME, overlap_m2, overlap_sqmi, enrollment_sqmi, overlap_enrollment)
+  
+#filter out school districts not in enrollment zone
+AZ_filter<-StateCharterLocation%>%
+  left_join(GA_schools_0919_location_long, 
+  by = c("Year_annualreport" = "Year", "NCESID12" = "School ID (12-digit) - NCES Assigned [Public School] Latest available year"))%>%
+  filter(Year_annualreport > 2008)%>%
+  filter(!is.na(Latitude))%>%
+  rename(year = Year_annualreport)%>%
+  pivot_longer(AZ1:AZ7, values_to = "AZ", names_to = "AZ_col") %>% #make it longer
+  filter(!is.na(AZ))%>% #filtering the empty columns
+  select(1:4, 13, 14)
+
+# # Dataset about attendance zone
+# StateCharterLocation_AZ<-StateCharterLocation_joined%>%
+#   distinct(AZ)
+# 
+# write_csv(StateCharterLocation_AZ, "C:/Users/Eun Joo Kwon/Downloads/StateCharterLocation_AZ.csv")
+
+StateCharterLocation_AZ <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/StateCharterLocation_AZ.csv",
+                                    col_types = cols(LEAID = col_character(),
+                                                     STCOUNTY = col_character(),
+                                                     CENSUSID = col_character(),
+                                                     STID = col_character()))
+
+AZ_filter<-AZ_filter%>%
+  left_join(StateCharterLocation_AZ %>% select(AZ, LEAID, STID, NAME_LEA, landarea), by = "AZ")
+
+AZ_filter%>%filter(AZ == "Statewide")%>%distinct(NCESID12)
+# Statewide Attendance Zone %in% c("130024204249", "130023904226", "130024804288", "130024404272", "130023804205", "130025004325", "130023404179", "130024104229", "130024504293", "130024304253")
+
+
+overlap_filtered<-overlap_sqmi%>%
+  left_join(AZ_filter %>% select(year, NCESID12, STID, AZ_col), by = c("year", "NCESID12", "STID"))%>%
+  mutate(AZ_col =
+           if_else(
+             NCESID12 %in% c("130024204249", "130023904226", "130024804288", "130024404272", "130023804205", "130025004325", "130023404179", "130024104229", "130024504293", "130024304253"), 
+             "ALL", 
+             AZ_col
+             )
+         )%>% # change Statewide zones with NAs (to not filter)
+  filter(!is.na(AZ_col))%>%
+  arrange(NCESID12, year)
+
+overlap_weight<-overlap_filtered%>%
+  group_by(year, NCESID12) %>%
+  mutate(
+    total_overlap_enrollment = sum(overlap_enrollment, na.rm = TRUE),
+    weight = overlap_enrollment / total_overlap_enrollment,
+    weight_sum = sum(weight, na.rm = TRUE)
+  ) %>%
+  ungroup()%>%
+  arrange(NCESID12, year, desc(weight))
+
+# saveRDS(overlap_weight, file = "Data/overlap_weight.rds")
+```
+
+```{r make address consistent for State charter schools with several address}
+# State charter schools that can possibly changed address
+address_changed <- overlap_weight%>%
+  mutate(overlap_m2 = round(overlap_m2, 1))%>%
+  distinct(NCESID12, GEOID, overlap_m2)%>%
+  group_by(NCESID12)%>%
+  mutate(
+    GEOID_unique = n_distinct(GEOID)
+    )%>%
+  filter(GEOID_unique>1)%>%
+  group_by(NCESID12, GEOID)%>%
+  mutate(
+    overlap_unique = n_distinct(overlap_m2)
+    )%>%
+  filter(overlap_unique>1)%>%
+  ungroup()%>%
+  distinct(NCESID12)%>%
+  pull()
+
+address_changed
+
+test<-GA_schools_0919_location_long%>%
+  filter(`School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% address_changed)%>%
+  arrange(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`, as.numeric(Year))%>%
+  mutate(state = "Georgia")
+
+test%>%
+  distinct(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`, `Agency ID - NCES Assigned [Public School] Latest available year`, `Location Address 1`)%>%
+  group_by(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`)%>%
+  filter(n()>1)
+
+# geocode from the adress
+install.packages("tidygeocoder")
+library(tidygeocoder)
+
+names(test)
+
+longlat_updated<-test %>%
+  geocode(
+    street = `Location Address 1`,
+    # city = city_col,
+    state = state,
+    postalcode = `Location ZIP`,
+    method = "census"
+  )
+
+#update GA_schools_0919_location_long
+
+GA_schools_0919_location_long_new<- GA_schools_0919_location_long%>%
+  mutate(
+    Latitude = as.numeric(Latitude),
+    Longitude = as.numeric(Longitude)
+  ) %>%
+  left_join(
+    longlat_updated %>%
+      distinct(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`,
+               `Location Address 1`,
+               .keep_all = TRUE) %>%
+      select(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`,
+             `Location Address 1`,
+             Latitude_new = lat,
+             Longitude_new = long),
+    by = c("School ID (12-digit) - NCES Assigned [Public School] Latest available year",
+           "Location Address 1")
+  ) %>%
+  mutate(
+    Latitude = coalesce(Latitude_new, Latitude),
+    Longitude = coalesce(Longitude_new, Longitude)
+  ) %>%
+  select(-Latitude_new, -Longitude_new)
+```
+
+```{r do it all over again}
+StateCharterLocation_joined_new <- StateCharterLocation%>%
+  left_join(GA_schools_0919_location_long_new, 
+  by = c("Year_annualreport" = "Year", "NCESID12" = "School ID (12-digit) - NCES Assigned [Public School] Latest available year"))%>%
+  filter(Year_annualreport > 2008)%>%
+  filter(!is.na(Latitude))%>%
+  select(1:4,15,16)
+
+# buffer from the state CS
+geo_statecharters <- st_as_sf(StateCharterLocation_joined_new, coords = c("Longitude", "Latitude"), crs = 4326, remove = FALSE)
+geo_statecharters_meter <- st_transform(geo_statecharters, 26917) #change degree -> meters
+
+buffer5 <- set_units(5, "miles")  # units object
+buffer_5 <- st_buffer(geo_statecharters_meter, dist = buffer5)
+buffer_5
+
+# GA school districts
+ga_unsd_meter
+
+#intersecting
+# (optional but recommended) ensure valid geometries
+options(scipen = 999) #turn scientific numbers off...
+
+ga_unsd_meter  <- st_make_valid(ga_unsd_meter)
+buffer_5       <- st_make_valid(buffer_5)
+
+# intersect of 5mile radius buffer and each county polygon
+overlap <- st_intersection(
+  buffer_5 %>% select(NCESID12, Year_annualreport, Name),     # buffer polygons
+  ga_unsd_meter %>% select(GEOID, NAME)  # district polygons
+) %>%
+  mutate(
+    overlap_m2 = as.numeric(st_area(geometry)),
+    overlap_sqmi = overlap_m2 / (1609.344^2) # change squared meters to squared miles
+  ) %>%
+  st_drop_geometry()
+
+# calculate students per area
+GA_LEAs_ALLID_0419 <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/cleaned/GA_LEAs_ALLID_0419.rds")
+NCES0419 <- readRDS("G:/My Drive/Research/Data/District-level/Essay 2 & 3/Data/NCES0419.rds")
+
+GA_LEAs_enrollment_sqmi_0419<-GA_LEAs_ALLID_0419%>%
+  select(year, LEAID, STID, NAME_LEA, landarea)%>%
+  left_join(NCES0419%>%select(year, LEAID, enrollment), by = c("year", "LEAID"))%>%
+  mutate(enrollment_sqmi = enrollment/landarea)
+
+# add students per area
+overlap_sqmi <- overlap%>%
+  left_join(GA_LEAs_enrollment_sqmi_0419%>%select(year, LEAID, STID, enrollment_sqmi), by = c("Year_annualreport" = "year", "GEOID" = "LEAID"))%>%
+  #enrollment per squaure mile
+  mutate(overlap_enrollment = overlap_sqmi * enrollment_sqmi)%>%
+  rename(year = Year_annualreport)%>%
+  select(year, NCESID12, Name, GEOID, STID, NAME, overlap_m2, overlap_sqmi, enrollment_sqmi, overlap_enrollment)
+  
+#filter out school districts not in enrollment zone
+AZ_filter<-StateCharterLocation%>%
+  left_join(GA_schools_0919_location_long_new, 
+  by = c("Year_annualreport" = "Year", "NCESID12" = "School ID (12-digit) - NCES Assigned [Public School] Latest available year"))%>%
+  filter(Year_annualreport > 2008)%>%
+  filter(!is.na(Latitude))%>%
+  rename(year = Year_annualreport)%>%
+  pivot_longer(AZ1:AZ7, values_to = "AZ", names_to = "AZ_col") %>% #make it longer
+  filter(!is.na(AZ))%>% #filtering the empty columns
+  select(1:4, 13, 14)
+
+# # Dataset about attendance zone
+# StateCharterLocation_AZ<-StateCharterLocation_joined_new%>%
+#   distinct(AZ)
+# 
+# write_csv(StateCharterLocation_AZ, "C:/Users/Eun Joo Kwon/Downloads/StateCharterLocation_AZ.csv")
+
+StateCharterLocation_AZ <- read_csv("G:/My Drive/Dissertation/Chapter 2/Data/StateCharterLocation_AZ.csv",
+                                    col_types = cols(LEAID = col_character(),
+                                                     STCOUNTY = col_character(),
+                                                     CENSUSID = col_character(),
+                                                     STID = col_character()))
+
+AZ_filter<-AZ_filter%>%
+  left_join(StateCharterLocation_AZ %>% select(AZ, LEAID, STID, NAME_LEA, landarea), by = "AZ")
+
+AZ_filter%>%filter(AZ == "Statewide")%>%distinct(NCESID12)
+# Statewide Attendance Zone %in% c("130024204249", "130023904226", "130024804288", "130024404272", "130023804205", "130025004325", "130023404179", "130024104229", "130024504293", "130024304253")
+
+
+overlap_filtered<-overlap_sqmi%>%
+  left_join(AZ_filter %>% select(year, NCESID12, STID, AZ_col), by = c("year", "NCESID12", "STID"))%>%
+  mutate(AZ_col =
+           if_else(
+             NCESID12 %in% c("130024204249", "130023904226", "130024804288", "130024404272", "130023804205", "130025004325", "130023404179", "130024104229", "130024504293", "130024304253"), 
+             "ALL", 
+             AZ_col
+             )
+         )%>% # change Statewide zones with NAs (to not filter)
+  filter(!is.na(AZ_col))%>%
+  arrange(NCESID12, year)
+
+overlap_weight<-overlap_filtered%>%
+  group_by(year, NCESID12) %>%
+  mutate(
+    total_overlap_enrollment = sum(overlap_enrollment, na.rm = TRUE),
+    weight = overlap_enrollment / total_overlap_enrollment,
+    weight_sum = sum(weight, na.rm = TRUE)
+  ) %>%
+  ungroup()%>%
+  arrange(NCESID12, year, desc(weight))
+
+# saveRDS(overlap_weight, file = "Data/overlap_weight.rds")
+```
+
+```{r sanity check/visualization}
+overlap_sf <- st_intersection(
+  buffer_5 %>% select(NCESID12, Year_annualreport)%>%filter(Year_annualreport == "2019"),
+  ga_unsd_meter %>% select(GEOID, NAME)
+) %>%
+  mutate(overlap_m2 = as.numeric(st_area(geometry)),
+    overlap_sqmi = overlap_m2 / (1609.344^2))%>%
+  left_join(GA_LEAs_enrollment_sqmi_0419%>%select(year, LEAID, STID, enrollment_sqmi), by = c("Year_annualreport" = "year", "GEOID" = "LEAID"))%>%
+  #enrollment per squaure mile
+  mutate(overlap_enrollment = overlap_sqmi * enrollment_sqmi)%>%
+  rename(year = Year_annualreport)%>%
+  select(year, NCESID12, GEOID, STID, NAME, overlap_m2, overlap_sqmi, enrollment_sqmi, overlap_enrollment)%>%
+  group_by(year, NCESID12) %>%
+  mutate(
+    overlap_total_sqmi = sum(overlap_enrollment, na.rm = TRUE)
+  ) %>%
+  ungroup()%>%
+  mutate(weight = overlap_enrollment / overlap_total_sqmi)
+
+library(mapview)
+
+# mapview likes lon/lat
+overlap_ll <- st_transform(overlap_sf, 4326)
+buffers_ll <- st_transform(buffer_5, 4326)
+dists_ll   <- st_transform(ga_unsd_meter, 4326)
+
+mapview(dists_ll, alpha.regions = 0.05) +
+  mapview(buffers_ll, alpha.regions = 0.15) +
+  mapview(overlap_ll, zcol = "overlap_m2", alpha.regions = 0.6)
+
+  
+```
+### (2) add detail back to the state charter samples
+```{r}
+
+GA_schools_0919_clean1<- readRDS("Data/GA_schools_0919_clean1.rds") 
+overlap_weight<- readRDS("Data/overlap_weight.rds")
+
+# make the data long
+GA_schools_0919_clean1_long<-GA_schools_0919_clean1%>%
+  mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+  pivot_longer(
+    cols = matches("\\d{4}-\\d{2}$"),
+    names_to = c("variable", "Year"),
+    names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = str_remove(variable, "\\s\\[.*\\]$"),
+    Year = paste0(str_extract(Year, "^\\d{2}"), 
+                   str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+         )%>%
+  pivot_wider(names_from = variable, values_from = value)%>%
+  filter(!is.na(`Agency Name`))
+
+names(overlap_weight)
+names(GA_schools_0919_clean1_long)
+
+# Adding details back
+SC_0919_weight_detail <- overlap_weight%>%
+  left_join(GA_schools_0919_clean1_long%>%
+              rename(NCESID12 = "School ID (12-digit) - NCES Assigned [Public School] Latest available year",
+                     year = "Year",
+                     )%>%
+              select(-c(1,2,5,9,10,12)), 
+            by = c("year", "NCESID12"))%>%
+  mutate(SC = 1)%>% # variable for state charter school flag
+  rename(School_Name = "Name",
+         SD_Name = "NAME",
+         Charter = "Charter School",
+         Virtual = "Virtual School Status (SY 2016-17 onward)",
+         GA_schoolID = "State School ID",
+         GA_SDID = "State Agency ID",
+         Enrollment = "Total Students, All Grades (Excludes AE)",
+         FRL = "Free and Reduced Lunch Students",
+         Black = "Black or African American Students")%>%
+  mutate(across(Enrollment:Black, as.numeric))
+
+names(SC_0919_weight_detail)
+options(scipen = 999)
+
+# sum of the state charter school enrollment by district, year
+SC_0919 <- SC_0919_weight_detail%>%
+  mutate(SC_enrollment = weight*Enrollment)%>%
+  group_by(year, STID) %>%
+  mutate(
+    SC_sum = sum(SC_enrollment, na.rm = TRUE),
+    SC_num = sum(n(), na.rm = TRUE)
+  ) %>%
+  ungroup()%>%
+  arrange(year, STID)%>%
+  distinct(year, STID, SC_sum, SC_num)
+
+SC_0919
+# saveRDS(SC_0919, file = "Data/SC_0919.rds")
+```
+
+## 2-2. Local charter share
+
+```{r non-SC dataset}
+GA_schools_0919_clean1<- readRDS("Data/GA_schools_0919_clean1.rds") 
+
+GA_schools_0919_nonSC <- GA_schools_0919_clean1%>%
+  filter(if_all(26:36, ~ is.na(.) | . != "7-Independent Charter District")) #non SC schools
+
+# All reglar Agencies
+cols <- names(GA_schools_0919_nonSC)[26:36]
+lapply(cols, function(cn) table(GA_schools_0919_nonSC[[cn]]))
+
+```
+
+```{r sample test: (1) School Type}
+## (2) School Type: 1-Regular school     2-Special education school  3-Career and Technical School 4-Alternative Education School 
+cols <- names(GA_schools_0919_nonSC)[15:25]
+lapply(cols, function(cn) table(GA_schools_0919_nonSC[[cn]]))
+
+# 2-Special education school:preschools & adult
+GA_schools_0919_nonSC%>%
+  filter(if_any(c(15:25),
+                ~ . == "2-Special education school"))
+
+# 3-Career and Technical School: only three technical schools -> EXCLUDE
+GA_schools_0919_nonSC%>%
+  filter(if_any(c(15:25),
+                ~ . == "3-Career and Technical School"))
+
+# 4-Alternative Education School
+GA_schools_0919_nonSC%>%
+  filter(if_any(c(15:25),
+                ~ . == "4-Alternative Education School"))
+```
+
+```{r cleaning}
+GA_schools_0919_nonSC_clean <- GA_schools_0919_nonSC%>%
+  filter(if_all(15:25, ~ is.na(.) | . == "1-Regular school")) #2490 regular schools in the sample
+```
+
+```{r sample test: (2) virtual school}
+cols <- names(GA_schools_0919_nonSC_clean)[59:64]
+lapply(cols, function(cn) table(GA_schools_0919_nonSC_clean[[cn]]))
+
+GA_schools_0919_nonSC_clean%>%
+  filter(if_any(c(59:64),
+                ~ . == "FULLVIRTUAL")) # three virtual schools
+```
+
+```{r cleaning}
+GA_schools_0919_nonSC_clean <- GA_schools_0919_nonSC_clean%>%
+  filter(!if_any(59:64, ~ !is.na(.) & . == "FULLVIRTUAL")) #2487 regular, non-virtual schools in the sample
+```
+
+
+```{r sample test: (3) shared time}
+cols <- names(GA_schools_0919_nonSC_clean)[48:58]
+lapply(cols, function(cn) table(GA_schools_0919_nonSC_clean[[cn]]))
+
+GA_schools_0919_nonSC_clean%>%
+  filter(if_any(c(48:58),
+                ~ . == "1-Yes")) #10 shared, technical schools
+```
+
+```{r cleaning with CCA}
+GA_schools_0919_nonSC_clean <- GA_schools_0919_nonSC_clean%>%
+  filter(!if_any(48:58, ~ !is.na(.) & . == "1-Yes")) #2477 regular, non-virtual, non shared-time schools in the sample
+
+# saveRDS(GA_schools_0919_nonSC_clean, "Data/GA_schools_0919_nonSC_clean.rds")
+```
+
+```{r cleaning without CCA}
+GA_schools_0919_nonSC_clean_noCCA <- GA_schools_0919_nonSC_clean%>%
+  filter(!str_detect(`School Name`, regex("career", ignore_case = TRUE))) #2466 without CCA schools
+
+# saveRDS(GA_schools_0919_nonSC_clean_noCCA, "Data/GA_schools_0919_nonSC_clean_noCCA.rds")
+```
+
+
+```{r sample test: (4) Charter}
+# # (4) if charter status would help to mitigate
+# cols <- names(GA_schools_0919_nonSC_clean)[37:47]
+# lapply(cols, function(cn) table(GA_schools_0919_nonSC_clean[[cn]]))
+# 
+# # the list of charter schools
+# charter <- GA_schools_0919_nonSC_clean%>%
+#   filter(
+#     if_any(c(37:47), ~ . == "1-Yes")
+#     )%>%
+#   distinct(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`)%>%
+#   pull()
+# 
+# LC_list <- GA_schools_0919_nonSC%>%
+#   filter(`School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% charter)%>%
+#   mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+#   pivot_longer(
+#     cols = matches("\\d{4}-\\d{2}$"),
+#     names_to = c("variable", "Year"),
+#     names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+#     values_to = "value"
+#   ) %>%
+#   mutate(
+#     variable = str_remove(variable, "\\s\\[.*\\]$"),
+#     Year = paste0(str_extract(Year, "^\\d{2}"), 
+#                    str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+#          )%>%
+#   pivot_wider(names_from = variable, values_from = value)%>%
+#   arrange(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`, Year)
+# 
+# Nocharter <- LC_list%>%
+#   # filter(!is.na(`Total Students, All Grades (Excludes AE)` ))%>%
+#   filter( `Charter School` == "2-No")%>%
+#   distinct(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`)%>%
+#   pull()
+# 
+# Nocharter_list<-LC_list%>%
+#   filter(`School ID (12-digit) - NCES Assigned [Public School] Latest available year` %in% Nocharter)%>%
+#   select(`School Name`, `School ID (12-digit) - NCES Assigned [Public School] Latest available year`, Year, 'Charter School', `Total Students, All Grades (Excludes AE)`)
+# 
+# Nocharter_list #1100
+# 
+# write_csv(Nocharter_list, "C:/Users/Eun Joo Kwon/Downloads/Nocharter_list.csv")
+```
+
+```{r sample test: (4-1) Charter Alternatives}
+# Data without cleaning by hands just remove those schools with one year of miscoding
+cols <- names(GA_schools_0919_nonSC_clean_noCCA)[37:47]
+lapply(cols, function(cn) table(GA_schools_0919_nonSC_clean_noCCA[[cn]]))
+
+charter_clean <- GA_schools_0919_nonSC_clean_noCCA %>%
+  mutate(n_yes = rowSums(across(37:47, ~ . == "1-Yes"), na.rm = TRUE),  #counting the number of charter status for each school
+         `Charter School [Public School] 2011-12` = if_else(
+           n_yes == 1 & `Charter School [Public School] 2011-12` == "1-Yes",
+           "2-No",
+           `Charter School [Public School] 2011-12`
+           # if charter status only appear in 2012 (some error is going on), then change it to Nootherwise, keeps the value the same
+           ))
+
+nonSC_long_1 <- charter_clean%>%
+  mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+  pivot_longer(
+    cols = matches("\\d{4}-\\d{2}$"),
+    names_to = c("variable", "Year"),
+    names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+    values_to = "value"
+  ) %>%
+  mutate(
+    variable = str_remove(variable, "\\s\\[.*\\]$"),
+    Year = paste0(str_extract(Year, "^\\d{2}"), 
+                   str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+         )%>%
+  pivot_wider(names_from = variable, values_from = value)%>%
+  arrange(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`, Year)%>%
+  select(1,3,5,9,14:18)%>%
+  filter(!is.na(`Total Students, All Grades (Excludes AE)`)) #24,329
+
+names(nonSC_long_1)
+nonSC_long_1
+```
+
+####join the charter share data
+```{r samples for local charter schools & regular TPSs}
+# #After checking those list
+# Nocharter_list2 <- read_excel("G:/My Drive/Dissertation/Chapter 2/Data/Nocharter_list2.xlsx", 
+#                               col_types = c("text", "text", "text", "text", "text", "skip"))
+# 
+# nonSC_long <- GA_schools_0919_nonSC_clean%>%
+#   mutate(across(matches("\\d{4}-\\d{2}$"), as.character)) %>%
+#   pivot_longer(
+#     cols = matches("\\d{4}-\\d{2}$"),
+#     names_to = c("variable", "Year"),
+#     names_pattern = "^(.*)\\s(\\d{4}-\\d{2})$",
+#     values_to = "value"
+#   ) %>%
+#   mutate(
+#     variable = str_remove(variable, "\\s\\[.*\\]$"),
+#     Year = paste0(str_extract(Year, "^\\d{2}"), 
+#                    str_extract(Year, "\\d{2}$")) # change the Year variable 2018-19 to 2019
+#          )%>%
+#   pivot_wider(names_from = variable, values_from = value)
+# 
+# nonSC_long_clean <- nonSC_long %>%
+#   left_join(
+#     Nocharter_list2 %>%
+#       select(-`School Name`),
+#     by = c("School ID (12-digit) - NCES Assigned [Public School] Latest available year", "Year")
+#   ) %>%
+#   mutate(Charter = coalesce(`Charter School.y`, `Charter School.x`)
+#   )%>%
+#   # select(c(`Charter School.x`, `Charter School.y`, Charter))%>%
+#   # make sure there's only "NA" except for the original values
+#   # filter(!Charter %in% c("2-No", "1-Yes"))%>%
+#   # distinct(Charter)%>%
+#   mutate(Charter = na_if(Charter, "NA"))%>%
+#   select(1,3,4,13:16,20)
+#     
+# names(nonSC_long_clean)
+
+
+# # some does not have state id
+# schoolSD_combo <- nonSC_long_clean%>%
+#   filter(
+#     !is.na(`School ID (12-digit) - NCES Assigned [Public School] Latest available year`),
+#     !is.na(`State Agency ID`)
+#   ) %>%
+#   distinct(
+#     `School ID (12-digit) - NCES Assigned [Public School] Latest available year`,
+#     `State Agency ID`
+#   )
+# 
+# nonSC_long_clean1<-nonSC_long_clean%>%
+#   select(-"State Agency ID")%>%
+#   left_join(schoolSD_combo, by = "School ID (12-digit) - NCES Assigned [Public School] Latest available year")
+# 
+# names(nonSC_long_clean1)
+# table(nonSC_long_clean1$"Charter")
+```
+
+```{r local charter enrollment}
+# # sum of the local charter school enrollment by district, year
+# LC_0919<-nonSC_long_clean%>%
+#   filter(Charter == "1-Yes")%>%
+#   group_by(Year, `State Agency ID`) %>%
+#   mutate(
+#     enrollment = as.numeric(`Total Students, All Grades (Excludes AE).x`),
+#     LC_sum = sum(enrollment, na.rm = TRUE),
+#     LC_num = sum(n(), na.rm = TRUE)
+#   ) %>%
+#   ungroup()%>%
+#   arrange(Year, `State Agency ID`)%>%
+#   distinct(Year, `State Agency ID`, enrollment, LC_sum, LC_num)%>%
+#   filter(!is.na(`State Agency ID`))
+```
+
+```{r ALL public school enrollment}
+# sum of the all public schools enrollment by district, year
+# PS_0919 <- nonSC_long_clean %>%
+#   group_by(Year, `State Agency ID`) %>%
+#   mutate(
+#     enrollment = as.numeric(`Total Students, All Grades (Excludes AE).x`),
+#     PS_sum = sum(enrollment, na.rm = TRUE),
+#     PS_num = sum(n(), na.rm = TRUE)
+#   ) %>%
+#   ungroup()%>%
+#   arrange(Year, `State Agency ID`)%>%
+#   distinct(Year, `State Agency ID`, PS_sum, PS_num)%>%
+#   filter(!is.na(`State Agency ID`))
+```
+
+```{r local charter enrollment (alternative)}
+# sum of the local charter school enrollment by district, year
+LC_0919_1 <- nonSC_long_1 %>%
+  filter(`Charter School` == "1-Yes")%>%
+  group_by(Year, `State Agency ID`) %>%
+  mutate(
+    enrollment = as.numeric(`Total Students, All Grades (Excludes AE)`),
+    LC_sum_alt = sum(enrollment, na.rm = TRUE),
+    LC_num_alt = sum(n(), na.rm = TRUE)
+  ) %>%
+  ungroup()%>%
+  arrange(Year, `State Agency ID`)%>%
+  distinct(Year, `State Agency ID`, LC_sum_alt, LC_num_alt)
+
+# saveRDS(LC_0919_1, file = "Data/LC_0919_1.rds")
+```
+
+```{r ALL public school enrollment (alternative)}
+# sum of the all public schools enrollment by district, year
+PS_0919_1 <- nonSC_long_1 %>%
+  group_by(Year, `State Agency ID`) %>%
+  mutate(
+    enrollment = as.numeric(`Total Students, All Grades (Excludes AE)`),
+    PS_sum_alt = sum(enrollment, na.rm = TRUE),
+    PS_num_alt = sum(n(), na.rm = TRUE)
+  ) %>%
+  ungroup()%>%
+  arrange(Year, `State Agency ID`)%>%
+  distinct(Year, `State Agency ID`, PS_sum_alt, PS_num_alt)
+
+# saveRDS(PS_0919_1, file = "Data/PS_0919_1.rds")
+```
+
+```{r joining enrollment data and calculate the shares}
+NCES0419 <- readRDS("Data/NCES0419.rds")
+PS_0919_1<- readRDS("Data/PS_0919_1.rds")
+LC_0919_1<- readRDS("Data/LC_0919_1.rds")
+SC_0919 <- readRDS("Data/SC_0919.rds")
+
+names(NCES0419)
+
+Chartershare_0919<-NCES0419%>%
+  filter(year > 2008)%>%
+  left_join(PS_0919_1, by = c("year"="Year", "STID"="State Agency ID"))%>%
+  left_join(LC_0919_1, by = c("year"="Year", "STID"="State Agency ID"))%>%
+  left_join(SC_0919, by = c("year", "STID"))%>%
+  #charter share
+  mutate(
+    across(c(PS_sum_alt:SC_num), ~replace_na(., 0)),
+    Chartershare_local = LC_sum_alt/PS_sum_alt *100,
+    Chartershare_state = SC_sum/PS_sum_alt *100,
+    )%>%
+  select(-c(locale, FTEteachers, ptr:salary_teacher_oth))
+
+Chartershare_0919%>%
+  filter(enrollment<PS_sum_alt)
+
+# saveRDS(Chartershare_0919, "Data/Chartershare_0919.rds")
+```

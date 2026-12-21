@@ -1,0 +1,13 @@
+# data and R session files are never committed
+*.rds
+*.RData
+*.Rhistory
+.Rproj.user/
+*.dta
+*.csv
+*.xls
+*.xlsx
+*.sas7bdat
+*.html
+output_essay3/
+.Renviron

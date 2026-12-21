@@ -1,0 +1,2105 @@
+---
+title: "Web Scraping for Data Download"
+author: "Eun Joo Kwon"
+date: "2025-06-11"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+#1.Load Packages
+
+```{r cars}
+library(httr)
+library(rvest)
+library(dplyr)
+library(readr)
+library(purrr)
+library(stringr)
+
+```
+
+# 2. web scraping (automation)
+
+```{r pressure, echo=FALSE}
+base_url <- "https://app3.doe.k12.ga.us/ows-bin/owa/fin_pack_revenue.entry_form"
+years <- 2004:2017
+
+```
+
+```{r}
+# Scrape either Revenue or Expenditure report for a given year
+scrape_report <- function(year, type = c("Revenue Report", "Expenditure Report")) {
+  type <- match.arg(type)
+  
+  res <- POST(
+    url = "https://app3.doe.k12.ga.us/ows-bin/owa/fin_pack_revenue.display_proc",
+    body = list(
+      p_fiscal_year = year,
+      p_system_id = "*",
+      reptype = type
+    ),
+    encode = "form"
+  )
+  
+  if (status_code(res) != 200) {
+    warning(paste("Failed to load", type, "for year", year))
+    return(NULL)
+  }
+  
+  tables <- html_table(read_html(res), fill = TRUE)
+  if (length(tables) < 1) {
+    warning(paste("No table found for", type, "in year", year))
+    return(NULL)
+  }
+  
+  df <- tables[[1]]
+  df$Year <- year
+  df$Type <- ifelse(type == "Revenue Report", "Revenue", "Expenditure")
+  return(df)
+}
+
+```
+
+
+```{r}
+# Loop through 2004 to 2017
+years <- 2004:2017
+all_results <- list()
+
+for (year in years) {
+  cat("Processing year:", year, "\n")
+  
+  revenue <- scrape_report(year, "Revenue Report")
+  expenditure <- scrape_report(year, "Expenditure Report")
+  
+  if (!is.null(revenue)) all_results[[paste0(year, "_rev")]] <- revenue
+  if (!is.null(expenditure)) all_results[[paste0(year, "_exp")]] <- expenditure
+  
+  Sys.sleep(1)  # be polite to server
+}
+
+```
+```{r for just descriptive data}
+# # Loop through 1996 to 2017
+# years <- 1996:2017
+# all_results <- list()
+# 
+# for (year in years) {
+#   cat("Processing year:", year, "\n")
+#   
+#   revenue <- scrape_report(year, "Revenue Report")
+#   expenditure <- scrape_report(year, "Expenditure Report")
+#   
+#   if (!is.null(revenue)) all_results[[paste0(year, "_rev")]] <- revenue
+#   if (!is.null(expenditure)) all_results[[paste0(year, "_exp")]] <- expenditure
+#   
+#   Sys.sleep(1)  # be polite to server
+# }
+# 
+# 
+# # Filter list to only revenue entries
+# revenue_results <- all_results[str_ends(names(all_results), "_rev")]
+# 
+# # Function to rename any column starting with "FTE" to just "FTE"
+# rename_fte_columns <- function(df) {
+#   names(df) <- ifelse(startsWith(names(df), "FTE"), "FTE", names(df))
+#   return(df)
+# }
+# 
+# # Apply to every data frame in your list
+# revenue_results <- lapply(revenue_results, rename_fte_columns)
+# 
+# # See if variable names are compatible
+# ref_vars <- names(revenue_results[[1]]) #reference names
+# all_setequal <- sapply(revenue_results, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+# all_setequal
+# all(sapply(revenue_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+# 
+# # Combine into one data frame
+# GA_9617_Revenue <- bind_rows(revenue_results)
+# names(GA_9617_Revenue)
+# #clean the combined data
+# GA_9617_Revenue_state <- GA_9617_Revenue%>%
+#   filter(`Sys No.` == "State Total")%>%
+#   select(-1)%>%
+#   select(Year, Type, everything())%>%
+#   mutate(
+#     across(1:4, ~ str_squish(gsub("\\*", "", as.character(.)))), # mutate column 1-4 into characters, remove asterisks, remove white space
+#     across(5:16, ~ as.numeric(gsub(",", "", .)))
+#     )%>%
+#   mutate(property = )
+# 
+# #descriptive
+# str(GA_0417_Revenue_clean)
+# psych::describe(GA_0417_Revenue_clean)
+# skimr::skim(GA_0417_Revenue_clean)
+# 
+# # missing values
+# GA_9617_Revenue_state %>% 
+#   filter(if_any(everything(), is.na))
+# 
+# write_csv(GA_0417_Revenue_clean, "Data/GA_0417_Revenue_clean.csv")
+```
+
+
+```{r cleaning revenue data}
+
+
+# Filter list to only revenue entries
+revenue_results <- all_results[str_ends(names(all_results), "_rev")]
+
+# Function to rename any column starting with "FTE" to just "FTE"
+rename_fte_columns <- function(df) {
+  names(df) <- ifelse(startsWith(names(df), "FTE"), "FTE", names(df))
+  return(df)
+}
+
+# Apply to every data frame in your list
+revenue_results <- lapply(revenue_results, rename_fte_columns)
+
+# See if variable names are compatible
+ref_vars <- names(revenue_results[[1]]) #reference names
+all_setequal <- sapply(revenue_results, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+all_setequal
+all(sapply(revenue_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+
+# Combine into one data frame
+GA_0417_Revenue <- bind_rows(revenue_results)
+
+#clean the combined data
+GA_0417_Revenue_clean <- GA_0417_Revenue%>%
+  select(-1)%>%
+  select(Year, Type, everything())%>%
+  mutate(
+    across(1:4, ~ str_squish(gsub("\\*", "", as.character(.)))), # mutate column 1-4 into characters, remove asterisks, remove white space
+    across(5:16, ~ as.numeric(gsub(",", "", .)))
+    )
+
+#descriptive
+str(GA_0417_Revenue_clean)
+psych::describe(GA_0417_Revenue_clean)
+skimr::skim(GA_0417_Revenue_clean)
+
+# missing values
+GA_0417_Revenue_clean %>% 
+  filter(if_any(everything(), is.na))
+
+```
+
+```{r save data}
+
+write_csv(GA_0417_Revenue_clean, "Data/GA_0417_Revenue_clean.csv")
+saveRDS(GA_0417_Revenue_clean, file = "Data/GA_0417_Revenue_clean.rds")
+```
+
+```{r cleaning expenditure data}
+
+# Filter list to only revenue entries
+expenditure_results <- all_results[str_ends(names(all_results), "_exp")]
+
+# Apply to every data frame in your list
+expenditure_results <- lapply(expenditure_results, rename_fte_columns)
+
+# See if variable names are compatible
+ref_vars <- names(expenditure_results[[1]]) #reference names
+all_setequal <- sapply(expenditure_results, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+all_setequal
+all(sapply(expenditure_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+
+lapply(expenditure_results, function(x) names(x))
+
+for (i in seq_along(expenditure_results)) {
+  expenditure_results[[i]] <- expenditure_results[[i]] %>%
+    select(-1) %>%
+    select(Year, Type, everything()) %>%
+    mutate(
+      across(1:4, ~ str_squish(gsub("\\*", "", as.character(.)))),  # Clean columns 1–4
+      across(5:21, ~ as.numeric(gsub(",", "", .)))                  # Clean and convert columns 5–21
+    )
+}
+
+# Combine into one data frame
+GA_0417_expenditure <- bind_rows(expenditure_results)
+
+#descriptive
+str(GA_0417_expenditure)
+psych::describe(GA_0417_expenditure)
+skimr::skim(GA_0417_expenditure)
+
+# missing values
+GA_0417_expenditure %>% 
+  filter(if_any(everything(), is.na))
+
+```
+
+```{r save data}
+
+write_csv(GA_0417_expenditure, "Data/GA_0417_expenditure_clean.csv")
+saveRDS(GA_0417_expenditure, file = "Data/GA_0417_expenditure_clean.rds")
+```
+
+```{r combine expenditure and revenue data}
+
+#Full join
+GA_0417_Finance <- GA_0417_expenditure%>%
+  select(-c("Type", "System Name"))%>%
+  rename(FTE_exp = FTE)%>%
+  full_join(GA_0417_Revenue_clean, by = c("Year", "Sys No."))
+
+#clean 
+GA_0417_Finance_clean <- GA_0417_Finance%>%
+  filter(`Sys No.` %in% GA_Districts_ALLID$STID)%>%
+  select(-c("Type", "FTE_exp"))%>%
+  select("Year", "Sys No.", "System Name", "FTE", everything() )
+
+
+#descriptive
+str(GA_0417_Finance_clean)
+psych::describe(GA_0417_Finance_clean)
+skimr::skim(GA_0417_Finance_clean)
+
+# missing values
+GA_0417_Finance_clean %>% 
+  filter(if_any(everything(), is.na))
+```
+```{r save data}
+
+write_csv(GA_0417_Finance_clean, "Data/GA_0417_Finance_clean.csv")
+saveRDS(GA_0417_Finance_clean, file = "Data/GA_0417_Finance_clean.rds")
+```
+
+# scraping FTE data (read csv file directly from webpages)
+
+```{r read all the csv files in a list}
+library(readr)
+
+# Define years you want
+years <- 2004:2019 # year means fiscal year starting from October of the previous year e.g. Oct 2004 - 2015-1 FTE
+
+# Create list to hold results
+fte_list <- list()
+
+for (year in years) {
+  # Construct p_fiscal_year: "YYYY1" where YYYY = year + 1
+  fiscal_code <- paste0(year, "1")
+  
+  # Construct the URL
+  url <- paste0("https://app3.doe.k12.ga.us/ows-bin/owa/fte_pack_ethnicsex.download_sys?p_fiscal_year=", 
+                fiscal_code, "&p_system_id=ALLSYS&p_report_level=ALLSYS")
+}
+
+# Loop through years and read each CSV
+for (year in years) {
+  # Construct p_fiscal_year: "YYYY1" where YYYY = year + 1
+  fiscal_code <- paste0(year, "1")
+  
+  # Construct the URL
+  url <- paste0("https://app3.doe.k12.ga.us/ows-bin/owa/fte_pack_ethnicsex.download_sys?p_fiscal_year=", 
+                fiscal_code, "&p_system_id=ALLSYS&p_report_level=ALLSYS")
+  
+  # Read the CSV, skipping first 5 lines
+  message("Reading: FTE_", year)
+  fte_list[[as.character(year)]] <- read_csv(url, skip = 5)
+}
+```
+
+```{r bind rows and clean the data}
+# See if variable names are compatible
+ref_vars <- names(fte_list[[1]]) #reference names
+all_setequal <- sapply(fte_list, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+all_setequal
+all(sapply(fte_list, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+
+lapply(fte_list, function(x) names(x))
+
+#adding column for year
+for (year in years) {
+  fte_list[[as.character(year)]] <- fte_list[[as.character(year)]] %>%
+    mutate(Year = year)
+}
+
+
+# Combine into one data frame
+GA_0419_FTE <- bind_rows(fte_list)
+
+#descriptive
+str(GA_0419_FTE)
+psych::describe(GA_0419_FTE)
+skimr::skim(GA_0419_FTE)
+
+#clean the data
+GA_0419_FTE_clean<- GA_0419_FTE%>%
+  rename(year = Year)%>%
+  select(year, everything())%>%
+  mutate(across(1:5, ~ as.character(.)))
+
+```
+
+```{r save data}
+write_csv(GA_0419_FTE_clean, "Data/GA_0419_FTE_clean.csv")
+saveRDS(GA_0419_FTE_clean, file = "Data/GA_0419_FTE_clean.rds")
+```
+
+#scraping FTE from GOSA homepage
+```{r read the page}
+library(rvest)
+library(stringr)
+library(httr)
+
+# The page with enrollment files
+url <- "https://download.gosa.ga.gov/"
+
+# Read HTML content
+page <- read_html(url)
+all_links <- page %>% html_elements("a") %>% html_attr("href")
+all_links
+```
+
+```{r Extract only links under "Enrollment by Subgroup Programs"}
+# Find the <td> that contains the specific <h3> text
+section_td <- page %>%
+  html_elements(xpath = "//td[a/h3[contains(text(), 'Enrollment by Subgroup Programs')]]")
+
+# Get the td containing the <h3>
+heading_td <- page %>%
+  html_elements(xpath = "//td[a/h3[contains(text(), 'Enrollment by Subgroup Programs')]]")
+
+# Get the following sibling <td> (where the links are)
+download_td <- heading_td %>%
+  html_elements(xpath = "./following-sibling::td")
+
+# Get all links (URLs)
+links <- download_td %>%
+  html_elements("a") %>%
+  html_attr("href")
+
+# Get link text (years)
+years <- download_td %>%
+  html_elements("a") %>%
+  html_text(trim = TRUE)
+
+# Combine into a dataframe
+download_info <- tibble::tibble(year = years, url = links)
+
+```
+
+```{r This didn't work as xls or xlsx should be downloaded first(at least temporarily)}
+
+# library(readr)
+# library(readxl)
+# library(purrr)
+# library(tools)
+# 
+# fte_list2 <- list()
+# 
+# for (i in seq_along(links)) {
+#   file_url <- links[i]
+#   year <- years[i]
+#   ext <- file_ext(file_url)     # Extract the file extension (csv, xls, xlsx)
+# 
+#   message("Reading year: ", year) #Just tells you what year’s file is being read. This helps track progress.
+# 
+#   #if the file is csv
+#   if (ext == "csv") {
+#     fte_list2[[as.character(year)]] <- read_csv(file_url)
+# 
+#   } else if (ext %in% c("xls", "xlsx")) {
+#     #Gets all sheet names with excel_sheets()
+#     sheets <- excel_sheets(file_url) 
+#     #Reads each sheet using map(), and stores them as a sublist
+#     fte_list2[[as.character(year)]] <- map(sheets, ~ read_excel(file_url, sheet = .x)) 
+#     names(fte_list2[[as.character(year)]]) <- sheets
+# 
+#   } else {
+#     warning("Unsupported file type for URL: ", file_url)
+#   }
+# }
+```
+
+```{r read and save files from webpage}
+library(readr)
+library(readxl)
+library(purrr)
+library(tools)
+
+fte_list2 <- list()
+
+for (i in seq_along(links)) {
+  file_url <- links[i]
+  year <- years[i]
+  ext <- file_ext(file_url)
+  
+  message("Reading year: ", year)
+  
+  # Temporary file to store the download
+  tmp <- tempfile(fileext = paste0(".", ext))
+  
+  tryCatch({
+    download.file(file_url, destfile = tmp, mode = "wb", quiet = TRUE)
+    
+    if (ext == "csv") {
+      fte_list2[[as.character(year)]] <- read_csv(tmp)
+      
+    } else if (ext %in% c("xls", "xlsx")) {
+      sheets <- excel_sheets(tmp)
+      fte_list2[[as.character(year)]] <- map(sheets, ~ read_excel(tmp, sheet = .x))
+      names(fte_list2[[as.character(year)]]) <- sheets
+      
+    } else {
+      warning("Unsupported file type for URL: ", file_url)
+    }
+  }, error = function(e) {
+    warning("Failed to download or read file for year ", year, ": ", e$message)
+  })
+}
+
+names(fte_list2)
+
+#2006 data was with the wrong extension
+fte_list2[["2006"]]<- read_excel("C:/Users/karma/Downloads/Demographics.xls", sheet = "System Level")
+
+# remove excel sheets
+fte_list2[["2005"]] <- fte_list2[["2005"]][["System Level"]]
+fte_list2[["2006"]] <- fte_list2[["2006"]][["System Level"]]
+fte_list2[["2007"]] <- fte_list2[["2007"]][["System Level"]]
+fte_list2[["2008"]] <- fte_list2[["2008"]][["System Level"]]
+
+fte_list2[["2009"]] <- fte_list2[["2009"]][["Sheet1"]]
+fte_list2[["2010"]] <- fte_list2[["2010"]][["Sheet3"]]
+fte_list2[["2012"]] <- fte_list2[["2012"]][["Export Worksheet"]]
+
+```
+
+```{r append data in a list}
+for (i in seq_along(fte_list2)) {
+  df <- fte_list2[[i]]
+  cat("\n---", names(fte_list2)[i], "---\n")
+  print(names(df))
+}
+
+# # it does the same thing as for loop above 
+# lapply(fte_list2, function(x) names(x)) 
+
+# See if variable names are compatible
+ref_vars <- names(fte_list2[["2011"]]) #reference names
+sapply(fte_list2, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+
+view(ref_vars)
+view(fte_list2[["2004"]]) 
+all(sapply(revenue_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+
+#organize names
+
+fte_list_names <- list()
+
+#2004-2006
+for (i in 2004:2006) {
+  fte_list_names[[as.character(i)]] <- fte_list2[[as.character(i)]]%>%
+    mutate(year = as.character(i))%>%
+    janitor::clean_names() %>%
+    tidyr::separate(id, into = c("school_dstrct_cd", "instn_number"), sep = ":") %>%
+    select(-c("met_ayp", "improvement_status"))%>%
+    rename(
+      instn_name = school_name,
+      school_dstrct_nm = system_name,
+      grades_served_desc = grades,
+      enroll_percent_asian = asian_percentage_of_enrollment,
+      enroll_percent_native = native_american_percentage_of_enrollment,
+      enroll_percent_black = black_percentage_of_enrollment,
+      enroll_percent_hispanic = hispanic_percentage_of_enrollment,
+      enroll_percent_multiracial = multiracial_percentage_of_enrollment,
+      enroll_percent_white = white_percentage_of_enrollment,
+      enroll_percent_ed = economically_disadvantaged_percentage_of_enrollment,
+      enroll_percent_swd = with_disabilities_percentage_of_enrollment,
+      enroll_percent_lep = limited_english_proficient_percentage_of_enrollment
+    )%>%
+    filter(instn_number == "ALL" & !school_dstrct_cd=="ALL")%>%
+    mutate(across("enroll_percent_asian":"enroll_percent_swd", ~ as.numeric(.)))
+}
+
+#2007-2009
+for (i in 2007:2009) {
+  fte_list_names[[as.character(i)]] <- fte_list2[[as.character(i)]]%>%
+    mutate(year = as.character(i))%>%
+    janitor::clean_names() %>%
+    tidyr::separate(sys_school_id, into = c("school_dstrct_cd", "instn_number"), sep = ":") %>%
+    select(-c("met_ayp", "improvement_status"))%>%
+    rename(
+      instn_name = school_name,
+      school_dstrct_nm = system_name,
+      grades_served_desc = grades,
+      enroll_percent_asian = asian_percentage_of_enrollment,
+      enroll_percent_native = native_american_percentage_of_enrollment,
+      enroll_percent_black = black_percentage_of_enrollment,
+      enroll_percent_hispanic = hispanic_percentage_of_enrollment,
+      enroll_percent_multiracial = multiracial_percentage_of_enrollment,
+      enroll_percent_white = white_percentage_of_enrollment,
+      enroll_percent_ed = economically_disadvantaged_percentage_of_enrollment,
+      enroll_percent_swd = with_disabilities_percentage_of_enrollment,
+      enroll_percent_lep = limited_english_proficient_percentage_of_enrollment
+    )%>%
+    filter(instn_number == "ALL" & !school_dstrct_cd=="ALL")%>%
+    mutate(across("enroll_percent_asian":"enroll_percent_swd", ~ as.numeric(.)))
+}
+
+#2010
+
+fte_list_names[["2010"]] <- fte_list2[["2010"]]%>%
+  mutate(year = "2010")%>%
+  janitor::clean_names() %>%
+  tidyr::separate(sys_school_id, into = c("school_dstrct_cd", "instn_number"), sep = ":") %>%
+  select(-c("ayp_status","ni_status"))%>%
+  rename(
+    instn_name = schoolname,
+    school_dstrct_nm = systemname,
+    grades_served_desc = graderange,
+    enroll_percent_asian = a,
+    enroll_percent_native = n,
+    enroll_percent_black = b,
+    enroll_percent_hispanic = h,
+    enroll_percent_multiracial = u,
+    enroll_percent_white = w,
+    enroll_percent_ed = ed,
+    enroll_percent_swd = s,
+    enroll_percent_lep = l
+  )%>%
+    filter(instn_number == "ALL" & !school_dstrct_cd=="ALL")%>%
+    mutate(across("enroll_percent_asian":"enroll_percent_swd", ~ as.numeric(.)))
+
+
+#2011-2022
+
+## check the name from 2011 to 2022 first
+for (i in 2011:2021) {  # Stop at 2021 so i+1 doesn't exceed 2022
+  current <- fte_list2[[as.character(i)]]
+  next_one <- fte_list2[[as.character(i + 1)]]
+  
+  if (!is.null(current) && !is.null(next_one)) {
+    diff_cols <- setdiff(names(current), names(next_one))
+    cat("Columns in", i, "not in", i + 1, ":\n")
+    print(diff_cols)
+    diff_cols <- setdiff(names(next_one), names(current))
+    cat("Columns in", i+1, "not in", i, ":\n")
+    print(diff_cols)
+    cat("\n")
+  } else {
+    warning(paste("One of the years", i, "or", i + 1, "is NULL."))
+  }
+}
+
+for (i in 2011:2022) {
+  fte_list_names[[as.character(i)]] <- fte_list2[[as.character(i)]]%>%
+    mutate(year = as.character(i))%>%
+    janitor::clean_names() %>%
+    select(-any_of(c("enroll_percent_male", "enroll_percent_female")))%>% #any_of gives me options to remove those names if they exist in a dataset or not
+    filter(detail_lvl_desc == "District")%>%
+    mutate(across("enroll_percent_asian":"enroll_pct_gifted", ~ as.numeric(.)))
+}
+    
+fte_list2[["2011"]]%>%
+    mutate(year = as.character(i))%>%
+    janitor::clean_names()%>%
+  count()
+
+    
+  cat("\n---", names(fte_list2)[i], "---\n")
+  print(names(df))
+}
+
+
+# Combine into one data frame
+GA_0422_FTE2 <- bind_rows(fte_list_names)
+
+
+```
+```{r clean the data}
+
+GA_0422_FTE2_clean<- GA_0422_FTE2%>%
+  select(-c("instn_number", "instn_name",  "detail_lvl_desc", "long_school_year", "grades_served_desc"))%>%
+  select(year, everything())%>%
+  mutate(across(1:3, ~ as.character(.)))%>%
+  mutate(across(4:31, ~ as.numeric(.)))%>%
+  filter(school_dstrct_cd %in% GA_Districts_ALLID$STID)%>%
+  distinct() # there are some duplicates in 2004
+
+table(GA_0422_FTE2_clean$year)
+table(GA_0422_FTE2_clean$school_dstrct_cd)
+
+
+#descriptive
+str(GA_0422_FTE2_clean)
+psych::describe(GA_0422_FTE2_clean)
+skimr::skim(GA_0422_FTE2_clean)
+names(GA_0422_FTE2_clean)
+jmv::descriptives(
+  data = GA_0422_FTE2_clean,
+  vars = names(GA_0422_FTE2_clean)[grepl("enroll_count_", names(GA_0422_FTE2_clean))], 
+  splitBy = year,
+  n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F
+)
+ 
+
+jmv::descriptives(
+  data = GA_0422_FTE2_clean,
+  vars = vars("enroll_percent_lep",            "enroll_percent_ed",             "enroll_percent_swd"), 
+  splitBy = year,
+  n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F
+)
+```
+
+
+```{r save data}
+write_csv(GA_0422_FTE2_clean, "Data/GA_0422_FTE2_clean.csv")
+saveRDS(GA_0422_FTE2_clean, file = "Data/GA_0422_FTE2_clean.rds")
+```
+
+
+
+
+# download financial statement from (https://ted.cviog.uga.edu/financial-documents/budgets-financial-docs)
+1. Filter all entities that start with "School District:" & 
+Filter: fiscal year between 2004 and 2019 &
+
+2. From the filtered html
+Find: the <a> tag inside <div class="field-document"> to get the PDF file link
+
+Extract: the entity name (e.g., School District: Appling County)
+and fiscal year (e.g., 2016)
+
+
+3. locate and save the file
+Save as: Appling County_2016.pdf
+
+```{r extract info for automating}0
+library(rvest)
+library(httr)
+library(xml2)
+library(stringr)
+library(purrr)
+
+base_url <- "https://ted.cviog.uga.edu/financial-documents/financial-reports"
+
+```{r}
+
+# 1. Extract School District entity values
+filter_page <- read_html(base_url)
+
+entities <- filter_page %>%
+  html_node("#edit-og-group-ref-target-id") %>%  # get the dropdown
+  html_nodes("option")                           # get all <option> elements
+
+#reduce the sample of districts to only independent ones
+GA_independent <- stringr::str_to_title(tolower(GA_Districts_ALLID$NAME.y))
+
+school_district_names <- entities %>%
+  keep(~ str_detect(html_text(.x), "^School District: ")) %>%
+  map_chr(~ str_trim(str_remove(html_text(.x), "^School District: ")))
+
+rlv <- school_district_names[school_district_names %in% GA_independent]
+irr <- school_district_names[!school_district_names %in% GA_independent]
+
+# Manually list the names you want to ensure are included
+manual_add <- c("DeKalb County", "McDuffie County", "McIntosh County")
+
+# Merge them into your original vector, without duplicates
+school_district_names <- union(rlv, manual_add)
+#Alphabetize
+school_district_names <- sort(school_district_names)
+school_district_names
+
+
+school_districts <- entities %>%
+  keep(~ str_detect(html_text(.x), "^School District:")) %>%  # only those starting with "School District:"
+  map(~ list(
+    id = html_attr(.x, "value"),                              # the internal form ID (e.g., "748")
+    name = str_trim(str_remove(html_text(.x), "^School District: "))  # remove the prefix and trim whitespace
+  ))%>%
+  keep(~ .x$name %in% school_district_names)  # filter only matching names
+```
+
+
+```{r download files with loop}
+# 2. Loop over each district and paginate
+
+# <!-- preparing the query parameters that simulate what you'd send when clicking filters + next page on the website. -->
+# <!-- repeat { ... } is a loop in R that keeps running forever until you explicitly tell it to break. -->
+# <!-- You use it when you don’t know in advance how many times you need to loop — like when scraping webpages with unknown numbers of pages. -->
+
+for (district in school_districts) {
+  entity_id <- district$id
+  entity_name <- district$name
+  page_number <- 0
+
+  
+  repeat {
+    query <- list(
+      `og_group_ref_target_id[]` = entity_id,
+      `field_fiscal_year_value[min][year]` = "2004",
+      `field_fiscal_year_value[max][year]` = "2019",
+      `page` = page_number #pagination: Your R script needs to visit each page and collect data until there are no more reports.
+    )
+    
+    # Request page
+    response <- GET(base_url, query = query) # Each time the loop runs, page_number increases by 1 (0, 1, 2, ...)
+    page <- read_html(response)
+    
+    # Select all result rows
+    rows <- page %>% html_nodes("tr") # Get all <tr> (table row) elements
+    
+    #If you reach a page and it has no rows (no more data), you’re done with this district and move to the next one.
+    if (length(rows) == 0) {
+      message("No more results for ", entity_name)
+      break  # Exit this repeat loop
+    }
+
+    for (row in rows) {
+      # Get year
+      year <- row %>%
+        html_node(".field-fiscal-year .date-display-single") %>% #finds the year 
+        html_text(trim = TRUE)
+      
+      # Get PDF link
+      pdf_link <- row %>%
+        html_node(".field-document a") %>%
+        html_attr("href")
+      
+      # Skip if no link or year found: If either the year or link is missing, the script skips this row and moves on.
+      if (is.na(year) || is.na(pdf_link)) next
+      
+      # Build full URL if needed
+      # If pdf_link starts with "http://" or "https://", url_absolute returns it unchanged,
+      # If it's a relative path (like "/sites/default/files/..."), it builds the full URL using base_url
+      full_pdf_url <- url_absolute(pdf_link, base_url) 
+      base_filename <- paste0(entity_name, "_", year)
+      dest_folder <- "acfr"
+        
+      # Build filename
+      dir.create(dest_folder, showWarnings = FALSE)
+      filename <- file.path(dest_folder, paste0(base_filename, ".pdf"))
+      
+        # If the file exists, append "_1", "_2", etc.
+      count <- 1
+      while (file.exists(filename)) {
+        filename <- file.path(dest_folder, paste0(base_filename, "_", count, ".pdf"))
+        count <- count + 1
+        }
+      # Download file
+      download.file(full_pdf_url, destfile = filename, mode = "wb")
+      message("Downloaded: ", filename)
+      Sys.sleep(2)
+    }
+    
+    # Go to next page
+    page_number <- page_number + 1
+  }
+}
+
+```
+
+```{r (fixed it) check which file was downloaded twice or more}
+
+<!-- log_text <- paste(readLines("log.txt"), collapse = "\n") -->
+<!-- download_lines <- stringr::str_subset(log_lines, "^Downloaded:") -->
+<!-- file_names <- stringr::str_extract(download_lines, "(?<=Downloaded: ).+") -->
+<!-- duplicates <- file_counts[file_counts > 1] -->
+<!-- duplicates -->
+```
+
+# ACS file download using api
+
+```{r install and load the package}
+# install.packages("tidycensus")
+library(tidycensus)
+
+```
+
+```{r optain and use the api key}
+
+#get a key from https://api.census.gov/data/key_signup.html
+census_api_key(Sys.getenv("CENSUS_API_KEY"), install = TRUE, overwrite = TRUE)
+
+```
+
+```{r searching for variables}
+v09 <- load_variables(2009, "acs5/profile", cache = TRUE)
+
+View(v09)
+
+
+sd_income_ga <- get_acs(
+  geography = "school district (unified)",   # or elementary / secondary
+  variables = c(per_capita_income = "B19301_001"),
+  state = "GA",
+  survey = "acs5",
+  year = 2022                                # change as needed
+) %>%
+  select(GEOID, NAME, variable, estimate, moe)
+
+# "DP05_0001E	Number!!Estimate!!SEX AND AGE!!Total population"
+# "DP05_0018PE	Percent!!Estimate!!SEX AND AGE!!Total population!!18 years and over"
+# "DP02_0067PE	Percent!!Estimate!!EDUCATIONAL ATTAINMENT!!Population 25 years and over!!Percent bachelor's degree or higher"
+# "DP02_0092PE	Percent!!Estimate!!PLACE OF BIRTH!!Total population!!Foreign born"
+# "DP02_0112PE	Percent!!Estimate!!LANGUAGE SPOKEN AT HOME!!Population 5 years and over!!Language other than English"
+# "DP03_0063E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Total households!!Median household income (dollars)"
+# "DP03_0089E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Families!!Per capita income (dollars)"
+
+```
+
+
+```{r Example: Get median household income by state from 2022 ACS 5-Year}
+
+# v09 <- load_variables(2009, "acs5/profile", cache = TRUE)
+# 
+# ACS09 <- get_acs(
+#   geography = "county", #county level
+#   variables = c(totalE = "DP05_0001E",
+#                 over18PE = "DP05_0018PE",
+#                 eduPE = "DP02_0064PE",
+#                 migrantPE = "DP02_0092PE",
+#                 LanguagePE = "DP02_0112PE",
+#                 NoEngPE = "DP02_0113PE",
+#                 incomeE = "DP03_0063E",
+#                 income_percapitaE = "DP03_0089E"
+#                 ), 
+#   year = 2009,
+#   state = 13, #Georgia only
+#   survey = "acs5" #5-year ACS data
+# )
+# 
+# #checking missing: all missing variables is from DP02_0067P
+# ACS09 %>% 
+#   filter(if_any(everything(), is.na))%>%
+#   count(variable)
+# 
+# ACS09<-ACS09%>%
+#   left_join(v09, by=c("variable" = "name"))%>%
+#   select(-concept)
+# 
+
+
+# "DP05_0001E	Number!!Estimate!!SEX AND AGE!!Total population"
+# "DP05_0018PE	Percent!!Estimate!!SEX AND AGE!!Total population!!18 years and over"
+# "DP02_0067PE	Percent!!Estimate!!EDUCATIONAL ATTAINMENT!!Population 25 years and over!!Percent bachelor's degree or higher"
+# "DP02_0092PE	Percent!!Estimate!!PLACE OF BIRTH!!Total population!!Foreign born"
+# "DP02_0112PE	Percent!!Estimate!!LANGUAGE SPOKEN AT HOME!!Population 5 years and over!!Language other than English"
+# "DP02_0113PE	Percent!!Estimate!!LANGUAGE SPOKEN AT HOME!!Population 5 years and over!!Language other than English!!Speak English less than ""very well"""
+# "DP03_0063E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Total households!!Median household income (dollars)"
+# "DP03_0089E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Families!!Per capita income (dollars)"
+```
+
+```{r for loop , eval=FALSE}
+
+#################the code here will not be run###############################################
+
+ACS_data <- list()
+
+for (i in 2009:2019) {
+  v <- load_variables(i, "acs5/profile", cache = TRUE)
+
+  acs_data <- get_acs(
+    geography = "county",
+    variables = c(
+      totalE = "DP05_0001E",
+      over18PE = "DP05_0018PE",
+      eduPE = "DP02_0064PE",
+      migrantPE = "DP02_0092PE",
+      LanguagePE = "DP02_0112PE",
+      NoEngPE = "DP02_0113PE",
+      incomeE = "DP03_0063E",
+      income_percapitaE = "DP03_0089E"
+    ),
+    year = i,
+    state = 13,
+    survey = "acs5"
+  )
+
+  acs_data_labeled <- acs_data %>%
+    left_join(v, by = c("variable" = "name")) %>%
+    select(-concept) %>%
+    mutate(year = i)
+  
+  ACS_data[[as.character(i)]] <- acs_data_labeled
+}
+
+```
+
+```{r checking the variable is consistent , eval=FALSE}
+
+#################the code here will not be run###############################################
+
+wide_table <- Reduce(
+  function(x, y) {
+    x[1:8, ] %>%   # only the first 8 rows
+      left_join(
+        y[1:8, ] %>% select(variable, label, year), # shrink down y (only first 8 rows and selected variables)
+        by = "variable"
+      )
+  },
+  ACS_data
+)
+
+view(wide_table)
+
+# Step 1: Pivot the label (estimate) columns
+label_long <- wide_table %>%
+  select(variable, starts_with("label")) %>%
+  pivot_longer(
+    cols = starts_with("label"),
+    # names_to = "source",
+    values_to = "estimate"
+  )
+
+# Step 2: Pivot the year columns
+year_long <- wide_table %>%
+  select(variable, starts_with("year")) %>%
+  pivot_longer(
+    cols = starts_with("year"),
+    values_to = "year"
+  )
+
+# Step 3: Combine (they align row-by-row)
+long_combined <- bind_cols(
+  label_long %>% select(variable, estimate),
+  year_long %>% select(year)
+)
+
+write_csv(long_combined, "long_combined.csv")
+```
+
+```{r 2009}
+
+ACS_data<-list()
+
+# 2009: I should use DP02_0067E instead of DP02_0067PE as E is for estimates for percentages..
+
+name2009 <- load_variables(2009, "acs5/profile", cache = TRUE)
+
+variables = c(  
+  totalE = "DP05_0001",
+  over18E = "DP05_0018",
+  over18PE = "DP05_0018P",
+  eduPE = "DP02_0067",
+  migrantPE = "DP02_0092P",
+  ForeignLangPE = "DP02_0112P",
+  NotverywellEngPE = "DP02_0113P",
+  medianE = "DP03_0063",
+  percapitaE = "DP03_0089"
+)
+
+ACS2009 <- get_acs(
+  geography = "county",
+  variables = variables,
+  year = 2009,
+  state = 13,
+  survey = "acs5"
+)
+
+view(ACS2009)
+
+ACS2009<-ACS2009%>%
+  pivot_wider(
+    id_cols = c(1:2),
+    names_from = variable,
+    values_from = c("estimate","moe")
+    )%>%
+  mutate(estimate_under18E = estimate_totalE - estimate_over18E,
+         moe_under18E = NA,
+         estimate_under18PE = 100 - estimate_over18PE,
+         moe_under18PE = NA)%>%
+  select(-c("estimate_over18E", "estimate_over18PE", "moe_over18E", "moe_over18PE"))%>%
+  pivot_longer(
+    cols = -c("GEOID", "NAME"),
+    names_to = c(".value", "variable"),
+    names_sep = "_")%>%
+  mutate(
+    code = variables[variable],
+    variable = if_else(variable == "medianE", "income_medianE", variable),
+    variable = if_else(variable == "percapitaE", "income_percapitaE", variable)
+    )
+
+view(ACS2009)
+
+ACS2009 %>%
+  group_by(variable) %>%
+  summarise(
+    min_estimate = min(estimate, na.rm = TRUE),
+    max_estimate = max(estimate, na.rm = TRUE)
+  )
+
+ACS_data[["2009"]] <- ACS2009 %>%
+  left_join(name2009, by = c("code" = "name")) %>%
+  select(-concept) %>%
+  mutate(year = 2009)
+
+view(ACS_data[["2009"]] )
+
+```
+
+```{r 2010-2016}
+
+#2010-2016
+
+for (i in 2010:2016) {
+  v <- load_variables(i, "acs5/profile", cache = TRUE)
+  
+  variables = c(
+    totalE = "DP05_0001",
+    over18E = "DP05_0018",
+    over18PE = "DP05_0018P",
+    eduPE = "DP02_0067P",
+    migrantPE = "DP02_0092P",
+    ForeignLangPE = "DP02_0112P",
+    NotverywellEngPE = "DP02_0113P",
+    medianE = "DP03_0062",
+    percapitaE = "DP03_0088"
+    )
+  
+  acs_data <- get_acs(
+    geography = "county",
+    variables = variables,
+    year = i,
+    state = 13,
+    survey = "acs5"
+  )%>%
+  pivot_wider(
+    id_cols = c("GEOID", "NAME"),
+    names_from = variable,
+    values_from = c("estimate","moe")
+    )%>%
+  mutate(estimate_under18E = estimate_totalE - estimate_over18E,
+         moe_under18E = NA,
+         estimate_under18PE = 100 - estimate_over18PE,
+         moe_under18PE = NA)%>%
+  select(-c("estimate_over18E", "estimate_over18PE", "moe_over18E", "moe_over18PE"))%>%
+  pivot_longer(
+    cols = -c("GEOID", "NAME"),
+    names_to = c(".value", "variable"),
+    names_sep = "_")%>%
+  mutate(
+    code = variables[variable],
+    variable = if_else(variable == "medianE", "income_medianE", variable),
+    variable = if_else(variable == "percapitaE", "income_percapitaE", variable)
+    )
+
+  acs_data_labeled <- acs_data %>%
+    left_join(v, by = c("code" = "name")) %>%
+    select(-concept) %>%
+    mutate(year = i)
+  
+  ACS_data[[as.character(i)]] <- acs_data_labeled
+}
+
+view(ACS_data[["2016"]] )
+
+```
+
+```{r 2017-2018}
+
+#2017-2018
+
+for (i in 2017:2018) {
+  v <- load_variables(i, "acs5/profile", cache = TRUE)
+  
+  variables = c(
+    totalE = "DP05_0001",
+    under18E = "DP05_0019",
+    under18PE = "DP05_0019P",
+    eduPE = "DP02_0067P",
+    migrantPE = "DP02_0092P",
+    ForeignLangPE = "DP02_0112P",
+    NotverywellEngPE = "DP02_0113P",
+    income_medianE = "DP03_0062",
+    income_percapitaE = "DP03_0088"
+    )
+
+  acs_data <- get_acs(
+    geography = "county",
+    variables = variables,
+    year = i,
+    state = 13,
+    survey = "acs5"
+  )%>%
+  mutate(code = variables[variable])
+
+  acs_data_labeled <- acs_data %>%
+    left_join(v, by = c("code" = "name")) %>%
+    select(-concept) %>%
+    mutate(year = i)
+  
+  ACS_data[[as.character(i)]] <- acs_data_labeled
+}
+
+view(ACS_data[["2018"]] )
+
+#2019
+
+name2019 <- load_variables(2019, "acs5/profile", cache = TRUE)
+
+variables = c(
+  totalE = "DP05_0001",
+  under18E = "DP05_0019",
+  under18PE = "DP05_0019P",
+  eduPE = "DP02_0068P",
+  migrantPE = "DP02_0093P",
+  ForeignLangPE = "DP02_0113P",
+  NotverywellEngPE = "DP02_0114P",
+  income_medianE = "DP03_0062",
+  income_percapitaE = "DP03_0088"
+)
+
+ACS2019 <- get_acs(
+  geography = "county",
+  variables = variables,
+  year = 2019,
+  state = 13,
+  survey = "acs5"
+)%>%
+  mutate(code = variables[variable])
+
+ACS_data[["2019"]] <- ACS2019 %>%
+  left_join(name2019, by = c("code" = "name")) %>%
+  select(-concept) %>%
+  mutate(year = 2019)
+
+view(ACS_data[["2019"]] )
+```
+
+
+```{r checking the variable is consistent}
+
+# Append wide by 'only' by row sequence
+
+# Step 1: Preprocess — select only needed columns and first 8 rows
+df_list_clean <- map(ACS_data, ~ .x[1:9, ] %>% select(variable, code, label, year)) #Map: a function from the purrr package that lets you apply a function to each element of a list and return a new list.
+
+# Step 2: Combine long by row order using rbind
+long_table <- reduce(df_list_clean, rbind)
+view(long_table)
+
+
+write_csv(long_table, "long_table.csv") # the names match across years
+```
+
+```{r bind the list and save the data}
+# Combine into one data frame
+ACS0919 <- bind_rows(ACS_data)%>%
+  select(year, GEOID, NAME, variable, code, label, everything())
+
+#descriptive
+psych::describe(ACS0919)
+skimr::skim(ACS0919)
+
+ACS2009 %>%
+  group_by(variable) %>%
+  summarise(
+    min_estimate = min(estimate, na.rm = TRUE),
+    max_estimate = max(estimate, na.rm = TRUE)
+  )
+
+write_csv(ACS0919, "Data/ACS0919.csv")
+saveRDS(ACS0919, file = "Data/ACS0919.rds")
+```
+#BLS, LAUS
+U.S. Bureau of Labor Statistics, Local Area Unemployment Statistics (LAUS), Annual Average by county (https://www.bls.gov/lau/tables.htm#cntyaa)
+ALSO keys should be here (https://www.bls.gov/help/hlpforma.htm#LA)
+
+## (Series ID Formats) Local Area Unemployment Statistics
+Survey Overview The following is a sample format description of the Local Area Unemployment Statistics' series identifier:
+
+	                      1         2
+	             12345678901234567890
+	Series ID    LAUCN281070000000003
+	Positions    Value            Field Name
+	1-2          LA               Prefix
+	3            U                Seasonal Adjustment Code
+	4-18         CN2810700000000  Area Code
+	19-20        03               Measure Code
+
+
+To assist you in formatting series IDs, access any of the following for a list of codes and their corresponding titles:
+
+### Area Type Code
+area_type_code	areatype_text
+A	Statewide
+B	Metropolitan areas
+C	Metropolitan divisions
+D	Micropolitan areas
+E	Combined areas
+F	Counties and equivalents
+G	Cities and towns above 25,000 population
+H	Cities and towns below 25,000 population in New England
+I	Parts of cities that cross county boundaries
+J	Multi-entity small labor market areas
+K	Intrastate parts of interstate areas
+L	Balance of state areas
+M	Census regions
+N	Census divisions
+
+### Area Codes
+area_type_code	area_code	area_text	display_level	selectable	sort_sequence
+F	CN1300100000000	Appling County, GA	0	T	1372
+F	CN1300300000000	Atkinson County, GA	0	T	1373
+F	CN1300500000000	Bacon County, GA	0	T	1374
+F	CN1300700000000	Baker County, GA	0	T	1375
+F	CN1300900000000	Baldwin County, GA	0	T	1376
+F	CN1301100000000	Banks County, GA	0	T	1377
+F	CN1301300000000	Barrow County, GA	0	T	1378
+F	CN1301500000000	Bartow County, GA	0	T	1379
+F	CN1301700000000	Ben Hill County, GA	0	T	1380
+F	CN1301900000000	Berrien County, GA	0	T	1381
+F	CN1302100000000	Bibb County, GA	0	T	1382
+F	CN1302300000000	Bleckley County, GA	0	T	1383
+F	CN1302500000000	Brantley County, GA	0	T	1384
+F	CN1302700000000	Brooks County, GA	0	T	1385
+F	CN1302900000000	Bryan County, GA	0	T	1386
+F	CN1303100000000	Bulloch County, GA	0	T	1387
+F	CN1303300000000	Burke County, GA	0	T	1388
+F	CN1303500000000	Butts County, GA	0	T	1389
+F	CN1303700000000	Calhoun County, GA	0	T	1390
+F	CN1303900000000	Camden County, GA	0	T	1391
+F	CN1304300000000	Candler County, GA	0	T	1392
+F	CN1304500000000	Carroll County, GA	0	T	1393
+F	CN1304700000000	Catoosa County, GA	0	T	1394
+F	CN1304900000000	Charlton County, GA	0	T	1395
+F	CN1305100000000	Chatham County, GA	0	T	1396
+F	CN1305300000000	Chattahoochee County, GA	0	T	1397
+F	CN1305500000000	Chattooga County, GA	0	T	1398
+F	CN1305700000000	Cherokee County, GA	0	T	1399
+F	CN1305900000000	Clarke County, GA	0	T	1400
+F	CN1306100000000	Clay County, GA	0	T	1401
+F	CN1306300000000	Clayton County, GA	0	T	1402
+F	CN1306500000000	Clinch County, GA	0	T	1403
+F	CN1306700000000	Cobb County, GA	0	T	1404
+F	CN1306900000000	Coffee County, GA	0	T	1405
+F	CN1307100000000	Colquitt County, GA	0	T	1406
+F	CN1307300000000	Columbia County, GA	0	T	1407
+F	CN1307500000000	Cook County, GA	0	T	1408
+F	CN1307700000000	Coweta County, GA	0	T	1409
+F	CN1307900000000	Crawford County, GA	0	T	1410
+F	CN1308100000000	Crisp County, GA	0	T	1411
+F	CN1308300000000	Dade County, GA	0	T	1412
+F	CN1308500000000	Dawson County, GA	0	T	1413
+F	CN1308700000000	Decatur County, GA	0	T	1414
+F	CN1308900000000	DeKalb County, GA	0	T	1415
+F	CN1309100000000	Dodge County, GA	0	T	1416
+F	CN1309300000000	Dooly County, GA	0	T	1417
+F	CN1309500000000	Dougherty County, GA	0	T	1418
+F	CN1309700000000	Douglas County, GA	0	T	1419
+F	CN1309900000000	Early County, GA	0	T	1420
+F	CN1310100000000	Echols County, GA	0	T	1421
+F	CN1310300000000	Effingham County, GA	0	T	1422
+F	CN1310500000000	Elbert County, GA	0	T	1423
+F	CN1310700000000	Emanuel County, GA	0	T	1424
+F	CN1310900000000	Evans County, GA	0	T	1425
+F	CN1311100000000	Fannin County, GA	0	T	1426
+F	CN1311300000000	Fayette County, GA	0	T	1427
+F	CN1311500000000	Floyd County, GA	0	T	1428
+F	CN1311700000000	Forsyth County, GA	0	T	1429
+F	CN1311900000000	Franklin County, GA	0	T	1430
+F	CN1312100000000	Fulton County, GA	0	T	1431
+F	CN1312300000000	Gilmer County, GA	0	T	1432
+F	CN1312500000000	Glascock County, GA	0	T	1433
+F	CN1312700000000	Glynn County, GA	0	T	1434
+F	CN1312900000000	Gordon County, GA	0	T	1435
+F	CN1313100000000	Grady County, GA	0	T	1436
+F	CN1313300000000	Greene County, GA	0	T	1437
+F	CN1313500000000	Gwinnett County, GA	0	T	1438
+F	CN1313700000000	Habersham County, GA	0	T	1439
+F	CN1313900000000	Hall County, GA	0	T	1440
+F	CN1314100000000	Hancock County, GA	0	T	1441
+F	CN1314300000000	Haralson County, GA	0	T	1442
+F	CN1314500000000	Harris County, GA	0	T	1443
+F	CN1314700000000	Hart County, GA	0	T	1444
+F	CN1314900000000	Heard County, GA	0	T	1445
+F	CN1315100000000	Henry County, GA	0	T	1446
+F	CN1315300000000	Houston County, GA	0	T	1447
+F	CN1315500000000	Irwin County, GA	0	T	1448
+F	CN1315700000000	Jackson County, GA	0	T	1449
+F	CN1315900000000	Jasper County, GA	0	T	1450
+F	CN1316100000000	Jeff Davis County, GA	0	T	1451
+F	CN1316300000000	Jefferson County, GA	0	T	1452
+F	CN1316500000000	Jenkins County, GA	0	T	1453
+F	CN1316700000000	Johnson County, GA	0	T	1454
+F	CN1316900000000	Jones County, GA	0	T	1455
+F	CN1317100000000	Lamar County, GA	0	T	1456
+F	CN1317300000000	Lanier County, GA	0	T	1457
+F	CN1317500000000	Laurens County, GA	0	T	1458
+F	CN1317700000000	Lee County, GA	0	T	1459
+F	CN1317900000000	Liberty County, GA	0	T	1460
+F	CN1318100000000	Lincoln County, GA	0	T	1461
+F	CN1318300000000	Long County, GA	0	T	1462
+F	CN1318500000000	Lowndes County, GA	0	T	1463
+F	CN1318700000000	Lumpkin County, GA	0	T	1464
+F	CN1318900000000	McDuffie County, GA	0	T	1465
+F	CN1319100000000	McIntosh County, GA	0	T	1466
+F	CN1319300000000	Macon County, GA	0	T	1467
+F	CN1319500000000	Madison County, GA	0	T	1468
+F	CN1319700000000	Marion County, GA	0	T	1469
+F	CN1319900000000	Meriwether County, GA	0	T	1470
+F	CN1320100000000	Miller County, GA	0	T	1471
+F	CN1320500000000	Mitchell County, GA	0	T	1472
+F	CN1320700000000	Monroe County, GA	0	T	1473
+F	CN1320900000000	Montgomery County, GA	0	T	1474
+F	CN1321100000000	Morgan County, GA	0	T	1475
+F	CN1321300000000	Murray County, GA	0	T	1476
+F	CN1321500000000	Muscogee County, GA	0	T	1477
+F	CN1321700000000	Newton County, GA	0	T	1478
+F	CN1321900000000	Oconee County, GA	0	T	1479
+F	CN1322100000000	Oglethorpe County, GA	0	T	1480
+F	CN1322300000000	Paulding County, GA	0	T	1481
+F	CN1322500000000	Peach County, GA	0	T	1482
+F	CN1322700000000	Pickens County, GA	0	T	1483
+F	CN1322900000000	Pierce County, GA	0	T	1484
+F	CN1323100000000	Pike County, GA	0	T	1485
+F	CN1323300000000	Polk County, GA	0	T	1486
+F	CN1323500000000	Pulaski County, GA	0	T	1487
+F	CN1323700000000	Putnam County, GA	0	T	1488
+F	CN1323900000000	Quitman County, GA	0	T	1489
+F	CN1324100000000	Rabun County, GA	0	T	1490
+F	CN1324300000000	Randolph County, GA	0	T	1491
+F	CN1324500000000	Richmond County, GA	0	T	1492
+F	CN1324700000000	Rockdale County, GA	0	T	1493
+F	CN1324900000000	Schley County, GA	0	T	1494
+F	CN1325100000000	Screven County, GA	0	T	1495
+F	CN1325300000000	Seminole County, GA	0	T	1496
+F	CN1325500000000	Spalding County, GA	0	T	1497
+F	CN1325700000000	Stephens County, GA	0	T	1498
+F	CN1325900000000	Stewart County, GA	0	T	1499
+F	CN1326100000000	Sumter County, GA	0	T	1500
+F	CN1326300000000	Talbot County, GA	0	T	1501
+F	CN1326500000000	Taliaferro County, GA	0	T	1502
+F	CN1326700000000	Tattnall County, GA	0	T	1503
+F	CN1326900000000	Taylor County, GA	0	T	1504
+F	CN1327100000000	Telfair County, GA	0	T	1505
+F	CN1327300000000	Terrell County, GA	0	T	1506
+F	CN1327500000000	Thomas County, GA	0	T	1507
+F	CN1327700000000	Tift County, GA	0	T	1508
+F	CN1327900000000	Toombs County, GA	0	T	1509
+F	CN1328100000000	Towns County, GA	0	T	1510
+F	CN1328300000000	Treutlen County, GA	0	T	1511
+F	CN1328500000000	Troup County, GA	0	T	1512
+F	CN1328700000000	Turner County, GA	0	T	1513
+F	CN1328900000000	Twiggs County, GA	0	T	1514
+F	CN1329100000000	Union County, GA	0	T	1515
+F	CN1329300000000	Upson County, GA	0	T	1516
+F	CN1329500000000	Walker County, GA	0	T	1517
+F	CN1329700000000	Walton County, GA	0	T	1518
+F	CN1329900000000	Ware County, GA	0	T	1519
+F	CN1330100000000	Warren County, GA	0	T	1520
+F	CN1330300000000	Washington County, GA	0	T	1521
+F	CN1330500000000	Wayne County, GA	0	T	1522
+F	CN1330700000000	Webster County, GA	0	T	1523
+F	CN1330900000000	Wheeler County, GA	0	T	1524
+F	CN1331100000000	White County, GA	0	T	1525
+F	CN1331300000000	Whitfield County, GA	0	T	1526
+F	CN1331500000000	Wilcox County, GA	0	T	1527
+F	CN1331700000000	Wilkes County, GA	0	T	1528
+F	CN1331900000000	Wilkinson County, GA	0	T	1529
+F	CN1332100000000	Worth County, GA	0	T	1530
+### Measure Codes
+measure_code	measure_text
+03	unemployment rate
+04	unemployment
+05	employment
+06	labor force
+07	employment-population ratio
+08	labor force participation rate
+09	civilian noninstitutional population
+
+## scrapping
+```{r preparing using BLS api}
+library(httr)
+library(jsonlite)
+library(dplyr)
+library(purrr)
+library(tidyr)
+
+# api key:<removed>
+# Your API key from https://data.bls.gov/registrationEngine/
+api_key <- Sys.getenv("BLS_API_KEY")
+
+#there is 159 counties in GA
+area_codes <- c("CN1300100000000", 	"CN1300300000000", 	"CN1300500000000", 	"CN1300700000000", 	"CN1300900000000", 	"CN1301100000000", 	"CN1301300000000", 	"CN1301500000000", 	"CN1301700000000", 	"CN1301900000000", 	"CN1302100000000", 	"CN1302300000000", 	"CN1302500000000", 	"CN1302700000000", 	"CN1302900000000", 	"CN1303100000000", 	"CN1303300000000", 	"CN1303500000000", 	"CN1303700000000", 	"CN1303900000000", 	"CN1304300000000", 	"CN1304500000000", 	"CN1304700000000", 	"CN1304900000000", 	"CN1305100000000", 	"CN1305300000000", 	"CN1305500000000", 	"CN1305700000000", 	"CN1305900000000", 	"CN1306100000000", 	"CN1306300000000", 	"CN1306500000000", 	"CN1306700000000", 	"CN1306900000000", 	"CN1307100000000", 	"CN1307300000000", 	"CN1307500000000", 	"CN1307700000000", 	"CN1307900000000", 	"CN1308100000000", 	"CN1308300000000", 	"CN1308500000000", 	"CN1308700000000", 	"CN1308900000000", 	"CN1309100000000", 	"CN1309300000000", 	"CN1309500000000", 	"CN1309700000000", 	"CN1309900000000", 	"CN1310100000000", 	"CN1310300000000", 	"CN1310500000000", 	"CN1310700000000", 	"CN1310900000000", 	"CN1311100000000", 	"CN1311300000000", 	"CN1311500000000", 	"CN1311700000000", 	"CN1311900000000", 	"CN1312100000000", 	"CN1312300000000", 	"CN1312500000000", 	"CN1312700000000", 	"CN1312900000000", 	"CN1313100000000", 	"CN1313300000000", 	"CN1313500000000", 	"CN1313700000000", 	"CN1313900000000", 	"CN1314100000000", 	"CN1314300000000", 	"CN1314500000000", 	"CN1314700000000", 	"CN1314900000000", 	"CN1315100000000", 	"CN1315300000000", 	"CN1315500000000", 	"CN1315700000000", 	"CN1315900000000", 	"CN1316100000000", 	"CN1316300000000", 	"CN1316500000000", 	"CN1316700000000", 	"CN1316900000000", 	"CN1317100000000", 	"CN1317300000000", 	"CN1317500000000", 	"CN1317700000000", 	"CN1317900000000", 	"CN1318100000000", 	"CN1318300000000", 	"CN1318500000000", 	"CN1318700000000", 	"CN1318900000000", 	"CN1319100000000", 	"CN1319300000000", 	"CN1319500000000", 	"CN1319700000000", 	"CN1319900000000", 	"CN1320100000000", 	"CN1320500000000", 	"CN1320700000000", 	"CN1320900000000", 	"CN1321100000000", 	"CN1321300000000", 	"CN1321500000000", 	"CN1321700000000", 	"CN1321900000000", 	"CN1322100000000", 	"CN1322300000000", 	"CN1322500000000", 	"CN1322700000000", 	"CN1322900000000", 	"CN1323100000000", 	"CN1323300000000", 	"CN1323500000000", 	"CN1323700000000", 	"CN1323900000000", 	"CN1324100000000", 	"CN1324300000000", 	"CN1324500000000", 	"CN1324700000000", 	"CN1324900000000", 	"CN1325100000000", 	"CN1325300000000", 	"CN1325500000000", 	"CN1325700000000", 	"CN1325900000000", 	"CN1326100000000", 	"CN1326300000000", 	"CN1326500000000", 	"CN1326700000000", 	"CN1326900000000", 	"CN1327100000000", 	"CN1327300000000", 	"CN1327500000000", 	"CN1327700000000", 	"CN1327900000000", 	"CN1328100000000", 	"CN1328300000000", 	"CN1328500000000", 	"CN1328700000000", 	"CN1328900000000", 	"CN1329100000000", 	"CN1329300000000", 	"CN1329500000000", 	"CN1329700000000", 	"CN1329900000000", 	"CN1330100000000", 	"CN1330300000000", 	"CN1330500000000", 	"CN1330700000000", 	"CN1330900000000", 	"CN1331100000000", 	"CN1331300000000", 	"CN1331500000000", 	"CN1331700000000", 	"CN1331900000000", 	"CN1332100000000"
+)
+
+series_ids <- paste0("LAU", area_codes, "03")
+
+```
+
+```{r getting the data}
+#v2 only allows 50 series at one query. I need to do it for four different batches
+
+# 1:50 counties
+# Set the payload using API v2 structure
+payload <- list(
+  seriesid = series_ids[1:50], 
+  startyear = "2004",
+  endyear = "2019",
+  "annualaverage" = TRUE,
+  registrationKey = api_key
+)
+
+# Send the POST request
+response <- httr::POST(
+  url = "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+  body = toJSON(payload, auto_unbox = TRUE),
+  encode = "json",
+  httr::add_headers(`Content-Type` = "application/json")
+)
+
+# Parse the response
+data_json <- content(response, as = "text", encoding = "UTF-8")
+data_parsed <- fromJSON(data_json)
+
+# View structure of the response
+str(data_parsed, max.level = 4)
+
+# Flatten and combine all series data
+laus_data1 <- data_parsed$Results$series %>%
+  #map2 used when you want to iterate over two vectors or lists e.g., map2(.x, .y, .f) .x = first list or vector, .y=second, .f is the function applied to .x and .y
+  #the code below is doing data[[1]] <- mutate(data[[1]], seriesID = seriesID[1])
+  #mutate(data = ...)  put the modified data frames back into the data column
+  mutate(data = map2(data, seriesID, ~ mutate(.x, seriesID = .y))) %>%
+  pull(data) # Extracts just the updated data list-column
+
+laus_data1 <- lapply(laus_data1, function(x) x%>%select(-footnotes)%>%filter(period == "M13") )%>% 
+  bind_rows()
+
+# 51:100 counties
+## Set the payload using API v2 structure
+payload <- list(
+  seriesid = series_ids[51:100], 
+  startyear = "2004",
+  endyear = "2019",
+  "annualaverage" = TRUE,
+  registrationKey = api_key
+)
+
+## Send the POST request
+response <- httr::POST(
+  url = "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+  body = toJSON(payload, auto_unbox = TRUE),
+  encode = "json",
+  httr::add_headers(`Content-Type` = "application/json")
+)
+
+## Parse the response
+data_json <- content(response, as = "text", encoding = "UTF-8")
+data_parsed <- fromJSON(data_json)
+
+## binding
+laus_data2 <- data_parsed$Results$series %>%
+  mutate(data = map2(data, seriesID, ~ mutate(.x, seriesID = .y))) %>%
+  pull(data) # Extracts just the updated data list-column
+
+laus_data2 <- lapply(laus_data2, function(x) x%>%select(-footnotes)%>%filter(period == "M13") )%>% 
+  bind_rows()
+
+# 101:150 counties
+## Set the payload using API v2 structure
+payload <- list(
+  seriesid = series_ids[101:150], 
+  startyear = "2004",
+  endyear = "2019",
+  "annualaverage" = TRUE,
+  registrationKey = api_key
+)
+
+## Send the POST request
+response <- httr::POST(
+  url = "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+  body = toJSON(payload, auto_unbox = TRUE),
+  encode = "json",
+  httr::add_headers(`Content-Type` = "application/json")
+)
+
+## Parse the response
+data_json <- content(response, as = "text", encoding = "UTF-8")
+data_parsed <- fromJSON(data_json)
+
+## binding
+laus_data3 <- data_parsed$Results$series %>%
+  mutate(data = map2(data, seriesID, ~ mutate(.x, seriesID = .y))) %>%
+  pull(data) # Extracts just the updated data list-column
+
+laus_data3 <- lapply(laus_data3, function(x) x%>%select(-footnotes)%>%filter(period == "M13") )%>% 
+  bind_rows()
+
+
+# 151:159 counties
+## Set the payload using API v2 structure
+payload <- list(
+  seriesid = series_ids[151:159], 
+  startyear = "2004",
+  endyear = "2019",
+  "annualaverage" = TRUE,
+  registrationKey = api_key
+)
+
+## Send the POST request
+response <- httr::POST(
+  url = "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+  body = toJSON(payload, auto_unbox = TRUE),
+  encode = "json",
+  httr::add_headers(`Content-Type` = "application/json")
+)
+
+## Parse the response
+data_json <- content(response, as = "text", encoding = "UTF-8")
+data_parsed <- fromJSON(data_json)
+
+## binding
+laus_data4 <- data_parsed$Results$series %>%
+  mutate(data = map2(data, seriesID, ~ mutate(.x, seriesID = .y))) %>%
+  pull(data) # Extracts just the updated data list-column
+
+laus_data4 <- lapply(laus_data4, function(x) x%>%select(-footnotes)%>%filter(period == "M13") )%>% 
+  bind_rows()
+
+# bind laus_data1~4
+LAUS0419<-bind_rows(laus_data1, laus_data2, laus_data3, laus_data4)
+```
+
+
+
+```{r bind rows and clean the data}
+#clean the data
+LAUS0419<- LAUS0419%>%
+  mutate(unemploymentP = as.numeric(value),
+         FIPS = substr(seriesID, 6, 10))%>%
+  select(-c("period", "periodName", "value"))
+
+#descriptive
+str(LAUS0419)
+psych::describe(LAUS0419)
+skimr::skim(LAUS0419)
+
+```
+
+```{r save data}
+write_csv(LAUS0419, "Data/LAUS0419.csv")
+saveRDS(LAUS0419, file = "Data/LAUS0419.rds")
+```
+
+
+#BEA, Local Area Personal Income
+
+## scrapping
+```{r preparing using BLS api}
+library(httr)
+library(jsonlite)
+library(dplyr)
+library(purrr)
+library(tidyr)
+
+# api key:<removed>
+# Your API key from https://data.bls.gov/registrationEngine/
+myKey <- Sys.getenv("BEA_API_KEY")
+
+
+#All parameters
+url <- paste0("https://apps.bea.gov/api/data/?UserID=", myKey,
+              "&method=GetParameterList&datasetname=Regional&ResultFormat=JSON")
+
+param_list <- jsonlite::fromJSON(url)
+View(param_list$BEAAPI$Results$Parameter)
+
+#list tables in "Regional" dataset
+url <- paste0("https://apps.bea.gov/api/data/?UserID=", myKey,
+              "&method=GetParameterValues&datasetname=Regional&ParameterName=TableName&ResultFormat=JSON")
+
+table_list <- jsonlite::fromJSON(url)
+View(table_list$BEAAPI$Results$ParamValue) # CAINC1: County and MSA personal income summary: personal income, population, per capita personal income
+
+#list linecodes for the table "CAINC1"
+url <- paste0("https://apps.bea.gov/api/data/?UserID=", myKey,
+              "&method=GetParameterValues&datasetname=Regional&TableName=CAINC1&ParameterName=LineCode&ResultFormat=JSON")
+
+linecode_list <- jsonlite::fromJSON(url)
+View(linecode_list$BEAAPI$Results$ParamValue) 
+	
+# the KEY, Desc I want!!
+# 1 [CAINC1] Personal income
+# 2 [CAINC1] Population
+# 3 [CAINC1] Per capita personal income
+# 1 [CAGDP1] Real Gross Domestic Product (GDP)
+# 2 [CAGDP1] Chain-type quantity indexes for real GDP
+# 3 [CAGDP1] Current-dollar Gross Domestic Product (GDP)
+
+```
+
+```{r getting urls}
+
+# Parameters
+years <- 2004:2019
+tables <- c("CAINC1", "CAGDP1")
+linecodes <- 1:3
+fips <- "GA"
+myKey <- Sys.getenv("BEA_API_KEY")
+
+# Collapse years into one string
+year_string <- paste(years, collapse = ",")
+
+# Create all combinations of TableName and LineCode
+#expand.grid() creates a data frame with all possible combinations of values from multiple vectors.
+param_grid <- expand.grid(TableName = tables, LineCode = linecodes)%>% 
+  filter(!(TableName == "CAGDP1" & LineCode==2))
+
+# Generate URLs
+##pmap_chr() takes a data frame or list and applies a function to each row of that data frame. It returns a character vector.
+urls <- purrr::pmap_chr(param_grid, function(TableName, LineCode) {
+  paste0(
+    "https://apps.bea.gov/api/data/?UserID=", myKey,
+    "&method=GetData&datasetname=Regional",
+    "&TableName=", TableName,
+    "&LineCode=", LineCode,
+    "&GeoFIPS=", fips,
+    "&Year=", year_string,
+    "&ResultFormat=", "JSON"
+  )
+})
+```
+
+```{r getting data}
+library(httr)
+library(jsonlite)
+
+# Get and parse all JSON responses
+results_list <- lapply(urls, function(url) {
+  res <- GET(url)
+  if (status_code(res) == 200) {
+    json <- fromJSON(content(res, as = "text", encoding = "UTF-8"))
+    return(json$BEAAPI$Results$Data)  # Adjust path based on BEA's JSON structure
+  } else {
+    warning(paste("Failed for URL:", url))
+    return(NULL)
+  }
+})
+
+```
+
+
+```{r bind rows and clean the data}
+
+# Combine all years into one data frame
+bea_data <-bind_rows(results_list)
+
+names(bea_data)
+table(bea_data$CL_UNIT, bea_data$UNIT_MULT)
+table(bea_data$Code)
+
+#clean the data: LAPI = Local Area Personal Income
+LAPI0419<-bea_data%>%
+  mutate(
+    values = as.numeric(DataValue)*(10^as.numeric(UNIT_MULT)),
+    #case_when() is cleaner and safer for multiple condition-to-value mappings.
+    label = case_when(
+      Code == "CAGDP1-1"  ~ "GDP_real",
+      Code == "CAGDP1-3"  ~ "GDP",
+      Code == "CAINC1-1"  ~ "personalincome_total",
+      Code == "CAINC1-2"  ~ "pop",
+      Code == "CAINC1-3"  ~ "personalincome_percapita",
+      TRUE ~ Code  # fallback if no match
+    )
+    )%>%
+  select(-c("Code", "CL_UNIT":"NoteRef"))%>%
+  pivot_wider(
+    id_cols = c("GeoFips","GeoName","TimePeriod"),
+    names_from = label,
+    values_from = values
+    )%>%
+  select("GeoFips","GeoName","TimePeriod", "pop", "GDP", "GDP_real", "personalincome_total", "personalincome_percapita")
+
+#descriptive
+str(LAPI0419)
+psych::describe(LAPI0419)
+skimr::skim(LAPI0419)
+
+```
+
+```{r save data}
+write_csv(LAPI0419, "Data/LAPI0419.csv")
+saveRDS(LAPI0419, file = "Data/LAPI0419.rds")
+```
+
+### PSS: private schools
+
+
+```{r get the urls}
+library(httr)
+library(rvest)
+
+# Step 1: Load the page
+base_url <- "https://nces.ed.gov/surveys/pss/"
+page <- GET(paste0(base_url, "pssdata.asp"))
+doc <- read_html(page)
+
+# Step 2: Find <td> nodes with "Text File"
+hrefs <- doc %>%
+  html_nodes(xpath = "//td[small[contains(text(), 'SAS File')]]") %>% #alternatively using html_nodes("tr td:nth-child(2) a")
+  html_nodes("a")%>%
+  html_attr("href")
+
+years <- doc %>%
+  html_nodes(xpath = "//tr/td[1]/strong") %>%  #  finds all <strong> tags that are inside <td> and <tr>. or use XPath: "//tr/td/strong"
+  html_text(trim = TRUE)
+
+files <- tibble::tibble(year = years, url = hrefs) # make it a dataset with two variables
+
+# 3. Construct full URLs
+files$url_full <- paste0(base_url, files$url)
+files$names <- paste0(files$year, ".zip")
+
+
+# 4. Download each file and save
+## Define the URL and destination
+
+zip_dir <- file.path(getwd(), "PSS")
+unzip_dir <- file.path(getwd(), "PSS", "unzip")
+
+## Create the directory if it doesn't exist
+dir.create(zip_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(unzip_dir, recursive = TRUE, showWarnings = FALSE)
+
+## for loop (save - unzip)
+for (i in seq_len(nrow(files))) {
+  destfile<-file.path(zip_dir, files$names[i])
+
+  # Step 1: Download the ZIP file
+  download.file(files$url_full[i],
+                destfile = destfile,
+                mode = "wb")
+  
+  # Step 2: Unzip to the specified folder
+  unzip(destfile, exdir = unzip_dir)
+  message("Saved: ", files$names[i])
+}
+```
+
+```{r layout files download}
+
+# Step 2: Find <td> nodes with "Text File"
+hrefs <- doc %>%
+  html_nodes(xpath = "//td[small[contains(text(), 'Excel File')]]") %>% #alternatively using html_nodes("tr td:nth-child(2) a")
+  html_nodes("a")%>%
+  html_attr("href")
+
+years <- doc %>%
+  html_nodes(xpath = "//tr/td[1]/strong") %>%  #  finds all <strong> tags that are inside <td> and <tr>. or use XPath: "//tr/td/strong"
+  html_text(trim = TRUE)
+
+files <- tibble::tibble(year = years, url = hrefs) # make it a dataset with two variables
+
+# 3. Construct full URLs
+files$url_full <- paste0(base_url, files$url)
+files$names <- paste0(files$year, ".zip")
+
+view(files)
+
+# 4. Download each file and save
+## Define the URL and destination
+
+zip_dir <- file.path(getwd(), "PSS", "layout")
+unzip_dir <- file.path(getwd(), "PSS", "layout")
+
+## Create the directory if it doesn't exist
+dir.create(zip_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(unzip_dir, recursive = TRUE, showWarnings = FALSE)
+
+## for loop (save - unzip)
+for (i in seq_len(nrow(files))) {
+  destfile<-file.path(zip_dir, files$names[i])
+
+  # Step 1: Download the ZIP file
+  download.file(files$url_full[i],
+                destfile = destfile,
+                mode = "wb")
+  
+  # Step 2: Unzip to the specified folder
+  unzip(destfile, exdir = unzip_dir)
+  message("Saved: ", files$names[i])
+}
+```
+
+
+```{r read files to R list}
+
+file_names <- list.files(path = "PSS/unzip", pattern = "\\.sas7bdat$", full.names = TRUE)
+file_names
+ext <- tools::file_ext(file_names)     # Extract the file extension (csv, xls, xlsx)
+years<- list.files(path = "PSS/unzip", pattern = "\\.sas7bdat$")%>%
+  substr(., 6, 7)
+
+pss_list <-list()
+
+for (i in seq_along(file_names)) {
+  file <- file_names[i]
+  pss_list[[years[i]]] <- haven::read_sas(file)
+  message("Saved: ", years[i])
+}
+
+pss_list<-pss_list[2:9]
+
+```
+
+```{r cleaning}
+pss_0418 <- lapply(pss_list, function(df) {
+  names(df) <- toupper(names(df))
+  df
+})
+
+vars<-c("P135",	"P140",	"P145",	"P150",	"P155",	"P160",	"P165",	"P170",	"P175",	"P180",	"P185",	"P190",	"P195",	"P200",	"P205",	"P210",	"P215",	"P220",	"P225",	"P230",	"P235",	"P240",	"P245",	"P250",	"P255",	"P260",	"P265",	"P270",	"P275",	"P280",	"P285",	"P290",	"P295",	"P300",	"P305",	"P410",	"P415",	"P645", "LOGR", "HIGR",	"PPIN",	"PCNTY",	"PCNTNM",	"PSTFIP",	"LEVEL", "STTCH_RT", "year")
+
+all(vars %in% names(pss_list[[1]]))
+# For each element in the list, check which vars are missing
+lapply(pss_0418, function(df) setdiff(vars, names(df)))
+
+# pss_0418_names <- lapply(pss_0418, function(df) {
+#   if ("PSTANSI" %in% names(df)) { #rename column only if it exists
+#     df <- dplyr::rename(df, PSTFIP = PSTANSI)
+#   }
+#   df
+# })
+
+
+#rename HIGR2004,,,,HIGR2018
+pss_0418_cleannames <- pss_0418
+
+higr_names <- paste0("HIGR", seq(2004, 2018, by = 2))
+logr_names <- paste0("LOGR", seq(2004, 2018, by = 2))
+
+for (i in seq_along(pss_0418_cleannames)) {
+  df <- pss_0418_cleannames[[i]]
+  name_i <- paste0("20", name_i <- names(pss_0418_cleannames)[i])
+  # Rename PSTANSI if it exists
+  if ("PSTANSI" %in% names(df)) {
+    df <- df %>% dplyr::rename(PSTFIP = PSTANSI)
+  }
+  
+  # Rename existing HIGR column to "HIGR"
+  higr_col <- intersect(names(df), higr_names) #intersect() returns only the column names that appear in both df and higr_names
+  if (length(higr_col) == 1) { #safety check that there is only one higr_names matched
+    df <- df %>% dplyr::rename(HIGR = !!sym(higr_col)) %>%
+      mutate(year = name_i)
+    # sym(higr_col) turns "HIGR2010" into a symbol (like HIGR2010)
+    # !! unquotes it, so rename() sees it as a real column name, not just a string.
+  }
+  
+  if (length(higr_col) != 1) {
+    stop(paste("HIGR column missing or ambiguous in dataset", i))
+  }
+
+    # Rename existing LOGR column to "LOGR"
+  logr_col <- intersect(names(df), logr_names) 
+  if (length(logr_col) == 1) { #safety check that there is only one higr_names matched
+    df <- df %>% dplyr::rename(LOGR = !!sym(logr_col)) 
+  }
+  
+  if (length(logr_col) != 1) {
+    stop(paste("LOGR column missing or ambiguous in dataset", i))
+  }  
+  
+  pss_0418_cleannames[[i]] <- df
+}
+
+
+# For each element in the list, check which vars are missing
+lapply(pss_0418_cleannames, function(df) setdiff(vars, names(df)))
+
+pss_0418_reduced <- lapply(pss_0418_cleannames, function(df) {
+  df <- df %>% 
+    dplyr::select(all_of(vars))%>%
+    mutate(
+      across(P135:P645, as.numeric),
+      across(LOGR:LEVEL, as.character),
+      across(STTCH_RT, as.numeric)
+    )
+  return(df)
+})
+
+
+```
+
+
+
+```{r bind rows}
+
+# Combine all years into one data frame
+
+pss0418 <-bind_rows(pss_0418_reduced)
+
+pss0418_GA<-pss0418%>%
+  filter(PSTFIP == "13")
+
+pss0418_test<-pss0418_GA%>%
+  filter(is.na(P150))
+
+table(pss0418_test$P145, pss0418_test$P150, useNA = "ifany")
+table(pss0418_test$P415, useNA = "ifany")
+
+#save the data
+write_csv(pss0418_GA, "Data/pss0418_GA.csv")
+saveRDS(pss0418_GA, file = "Data/pss0418_GA.rds")
+```
+# enrollment (GOSA)
+
+```{r get the urls}
+library(httr)
+library(rvest)
+library(stringr)
+
+# 1. Load the page
+url <- "https://download.gosa.ga.gov/"
+page <- read_html(url)
+
+# 2. Extract only the Certified Personnel section <td>
+enrollment_sub <- page %>%
+  html_nodes(xpath = "//tr[td[1]//h3[normalize-space(.)='Enrollment by Subgroup Programs']]/td[2]")
+
+# 3. Extract <a> tags from that section
+certified_links <- enrollment_sub %>%
+  html_nodes("a")
+
+# 4. Get file URLs and visible link text
+hrefs <- certified_links %>% html_attr("href")
+file_names <- certified_links %>% html_text(trim = TRUE)
+
+# 5. Clean file names (e.g., remove slashes, ensure .csv or .xls extensions)
+file_names_clean <- str_replace_all(file_names, "[^0-9a-zA-Z.-]", "_")  # clean text
+
+
+```
+
+```{r Download the files}
+down_dir <- "G:/My Drive/Research/Data/School-level/Data_GA_Schools/GADOE/Enrollment by subgroups"
+dir.create(down_dir, recursive = TRUE, showWarnings = FALSE)
+
+for (i in seq_along(hrefs)) {
+
+  # remove any query string, then get extension
+  url_i <- hrefs[i]
+  url_no_q <- sub("\\?.*$", "", url_i)
+  ext <- tolower(tools::file_ext(url_no_q))
+
+  # fallback if extension missing
+  if (ext == "") ext <- "dat"
+
+  # clean base name
+  base <- file_names[i]
+  if (is.na(base) || base == "") base <- basename(URLdecode(url_no_q))
+
+  base <- gsub("[^0-9A-Za-z._-]+", "_", base)  # clean characters
+  base <- sub("\\.[A-Za-z0-9]+$", "", base)    # strip existing extension if any
+
+  file_name <- paste0(base, ".", ext)
+  destfile  <- file.path(down_dir, file_name)
+
+  message("Downloading: ", file_name)
+
+  tryCatch(
+    download.file(url_i, destfile = destfile, mode = "wb", quiet = TRUE),
+    error = function(e) message("Failed: ", url_i, " | ", conditionMessage(e))
+  )
+}
+
+```
+
+
+
+# Certified Personnel (GOSA)
+
+```{r get the urls}
+library(httr)
+library(rvest)
+library(stringr)
+
+# 1. Load the page
+url <- "https://gosa.georgia.gov/dashboards-data-report-card/downloadable-data"
+page <- read_html(url)
+
+# 2. Extract only the Certified Personnel section <td>
+certified_section <- page %>%
+  html_nodes(xpath = "//tr[td/strong[contains(text(),'Certified Personnel')]]/td[3]")
+
+# 3. Extract <a> tags from that section
+certified_links <- certified_section %>%
+  html_nodes("a")
+
+# 4. Get file URLs and visible link text
+hrefs <- certified_links %>% html_attr("href")
+file_names <- certified_links %>% html_text(trim = TRUE)
+
+# 5. Clean file names (e.g., remove slashes, ensure .csv or .xls extensions)
+file_names_clean <- str_replace_all(file_names, "[^0-9a-zA-Z.-]", "_")  # clean text
+
+
+```
+
+```{r Download the files}
+
+down_dir <- file.path(getwd(), "certified_personnel")
+dir.create("certified_personnel", recursive = TRUE, showWarnings = FALSE)
+
+for (i in seq_along(hrefs)) {
+  # Get correct extension from URL
+  ext <- tools::file_ext(hrefs[i])
+  file_name <- paste0(file_names[i], ".", ext)
+  destfile<-file.path(down_dir, file_name)
+  
+  # Download
+  message("Downloading: ", file_name)
+  tryCatch({
+    download.file(hrefs[i], destfile = destfile, mode = "wb")
+  }, error = function(e) {
+    message("Failed to download ", hrefs[i])
+  })
+}
+```
+
+
+```{r read files to R list}
+
+file_names <- list.files(path = "certified_personnel", pattern = "\\.csv$", full.names = TRUE)
+file_names
+ext <- tools::file_ext(file_names)     # Extract the file extension (csv, xls, xlsx)
+years <- list.files(path = "certified_personnel", pattern = "\\.csv$")%>%
+  substr(., 6, 7)
+years<-paste0("20", years)
+
+cp_list <-list()
+
+for (i in seq_along(file_names)) {
+  file <- file_names[i]
+  cp_list[[years[i]]] <- read_csv(file)
+  message("Saved: ", years[i])
+}
+
+names(cp_list)
+
+cp1119<-cp_list[1:9]
+
+```
+
+
+```{r cleaning }
+
+# See if variable names are compatible
+ref_vars <- names(cp1119[[1]]) #reference names
+all_setequal <- sapply(cp1119, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
+all_setequal
+all(sapply(cp1119, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
+
+```
+
+```{r bind rows}
+
+# Combine all years into one data frame
+GA_cp1119 <-bind_rows(cp1119)
+
+#save the data
+saveRDS(GA_cp1119, file = "Data/GA_cp1119.rds")
+
+```
