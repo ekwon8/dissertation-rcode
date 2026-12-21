@@ -20,7 +20,6 @@ and Stata (models). The scripts are long working files: they include exploratory
 shared/                         building blocks used by more than one essay
   Web_Scraping.Rmd              downloads: GaDOE and GOSA files, Census ACS, BLS and BEA APIs
   Data_Cleaning_District.Rmd    district-level data: NCES (CCD, F-33), GOSA, test scores, district IDs, charter-system status
-  Data_Cleaning_School.Rmd      school-level data
   Chapter 2_CPI.Rmd             CPI deflator
 
 essay1_charter_competition/

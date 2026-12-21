@@ -374,21 +374,6 @@ jmv::descriptives(  data = crct0414_sd,   formula =  MEET_PERCENT
 saveRDS(crct0414_sd, file = "Data/crct0414_sd.rds")
 ```
 
-```{r for schools only}
-
-#for schools only
-crct0414_sch <-crct0414_clean%>%
-  #removing rows with NA for SCHOOL_DISTRCT_CD and leaving only school districts
-  filter(INSTN_NUMBER != "ALL")%>%
-  distinct()%>%
-  select(year, SCHOOL_DISTRCT_CD, INSTN_NAME, grade, subject, MEET_PERCENT)
-
-jmv::descriptives(  data = crct0414_sch,   formula = NUM_TESTED_CNT+ DOES_NOT_MEET_PERCENT     
-               ~ grade+year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
-
-# Save a single object
-saveRDS(crct0414_sch, file = "Data/crct0414_sch.rds")
-```
 
 # other outcomes
 ```{r}
@@ -719,34 +704,6 @@ skimr::skim(outcomes)
 
 ```
 # merging all files
-```{r combine data}
-Essay3<-covariates_real%>%
-  left_join(outcomes%>%rename(STID = SCHOOL_DISTRCT_CD), by = c("year", "STID"))%>%
-  filter(
-    as.numeric(year)>=2004, as.numeric(year)<=2014
-    )
-
-Essay3_leads<-Essay3%>%
-  group_by(STID) %>%
-  arrange(year, .by_group = TRUE) %>%
-  mutate(across(NUM_TESTED_CNT_3_English:graduationrate,
-                list(lead1 = ~ dplyr::lead(., 1),
-                     lead2 = ~ dplyr::lead(., 2),
-                     lead3 = ~ dplyr::lead(., 3)),
-                .names = "{.col}_{.fn}")) %>%
-  mutate(
-    ever_SWSS = as.integer(any(SWSS == 1, na.rm = TRUE)),
-    missing_crct = as.integer(any(if_any(NUM_TESTED_CNT_3_English:MEET_PERCENT_8_English, is.na))),
-    missing_graduation = as.integer(any(if_any(graduationrate, is.na)))
-         ) %>%
-  ungroup()
-
-saveRDS(Essay3_leads, file = "cleaned/Essay3_leads.rds")
-write_dta(Essay3_leads, path = "cleaned/Essay3_leads.dta")
-
-skimr::skim(Essay3_leads)
-table(Essay3_leads$ever_SWSS)
-```
 
 #------------------------------ old data ----------------------------------
 

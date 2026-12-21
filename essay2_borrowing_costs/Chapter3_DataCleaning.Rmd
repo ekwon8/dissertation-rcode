@@ -235,17 +235,6 @@ saveRDS(ipreo_0919, file = "Data/ipreo_0919.rds")
 ```
 
 # Mergent
-```{r data code}
-codes <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/CODES.DLM", delim = "|", col_names = c("code_id_c", "code_col_name_c", "code_c", "code_desc_c"))%>%
-  select(-c(code_id_c, X5))
-
-codes_rating <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/RATNCODE.DLM", delim = "|", col_names = c("type_c", "code_c", "description_c"))%>%
-  select(-c(X4))%>%
-  rename(code_col_name_c = type_c,
-         code_desc_c = description_c)
-
-mergent_codes_combined <- bind_rows(codes, codes_rating)
-```
 
 ```{r addlcred}
 addlcred <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/ADDLCRED.DLM", delim = "|", col_names = c("issue_id_l", "maturity_id_l", "addl_credit_schedule_num_l", "addl_credit_type_code_c", "row_number_l", "effective_date_d", "expiration_date_d", "has_guarantees_i", "agent_id_l"))
@@ -548,63 +537,6 @@ table(Moodys1019$rating_type_c)
 
 ```
 
-```{r checking data}
-# #check the data 
-# 
-# # 1) duplicates
-# dups <- Moodys1119[
-#   rating_type_c == "LT",
-#   .N,
-#   by = .(cusip_c, rating_date_d)
-# ][N > 1]
-# 
-# Moodys1119_dups <- Moodys1119[
-#   rating_type_c == "LT"
-# ][
-#   dups, on = .(cusip_c, rating_date_d)
-# ][order(issue_id_l, rating_date_d)]
-# 
-# # 2) among unique values, ratings are the same 
-# uniq <- Moodys1119[
-#   rating_type_c == "LT",
-#   .N,
-#   by = .(issue_id_l, rating_date_d)
-# ][N == 1]
-# 
-# Moodys1119_uniq <- Moodys1119[
-#   rating_type_c == "LT"
-# ][
-#   uniq, on = .(issue_id_l, rating_date_d)
-# ][order(issue_id_l, rating_date_d)]
-# 
-# Moodys1119_uniq[, uniqueN(rating_c), by = .(issue_id_l, rating_date_d)][V1 > 1]
-
-
-# #so much faster this way..!
-# Moodys1119_ut <- Moodys1119[rating_type_c == "UND_LT"]
-# 
-# table(Moodys1119$rating_type_c)
-# table(Moodys1119$rating_c)
-# 
-# Moodys1119_clean <- Moodys1119_ut[
-#   order(rating_date_d)
-# ][
-#   , .I[1], by = .(issue_id_l, rating_date_d, rating_c)
-# ][
-#   , Moodys1119_ut[V1]  # pull from filtered table, not original
-# ]
-
-
-#see if there's several issue_id for one cusip
-Moodys1019 %>%
-  distinct(issue_id_l, cusip_c)%>%
-  group_by(cusip_c)%>%
-  filter(n() > 1) # there's none
-
-#see if there's several ratings for one cusip, rating type & date
-table(Moodys1019$rating_c)
-
-```
 
 ```{r cleaning data}
 common_LT_bond_SDonly <- readRDS("G:/My Drive/Research/Data/Borrowing/Data/common_LT_bond_SDonly.rds")
@@ -2522,7 +2454,6 @@ saveRDS(completed6, file = "Data/completed6.rds")
 ```
 
 
-
 ```{r final check, completed7}
 # 1) exclude all Intermediate School District (ISD) is a regional educational service agency, e.g, Intermediate School District (ISD) is a regional educational service agency, VOCATIONAL TECHNICAL CAREER -excluded 
 # some states should be excluded, See Gov_Unit document: # (1)In the District of Columbia and in 4 states [Alaska, Hawaii, Maryland, and North Carolina], there are no independent school districts; source: "Education Demographic and Geographic Estimates (EDGE) Program   2012 Census of Governments,  State Descriptions: School District Governments and Public School Systems"
@@ -2941,27 +2872,6 @@ summary(NCES1019_clean)
 saveRDS(NCES1019_clean, file = "Data/NCES1019_clean.rds")
 ```
 
-```{r data for name matching}
-# a list for name matching
-# table(NCES0919_clean$type)
-# NCES1119_clean<-NCES0919_clean%>%
-#   filter(
-#     as.numeric(Year)>2009,
-#     type == "1-Regular local school district that is NOT a component of a supervisory union")
-# NCES_SD_names <- NCES0919_cleaned%>%
-#   distinct(NCESID, ST2, LEA_names)
-# 
-# table(NCES_SD_names$ST2)
-# 
-# #explore data
-# print(table(NCES0919_cleaned$ST, NCES0919_cleaned$ST2), max = 9999)
-# summary(NCES_SD_names)
-# 
-# #save data
-# 
-# saveRDS(NCES0919_cleaned, file = "Data/NCES0919_cleaned.rds")
-# saveRDS(NCES_SD_names, file = "Data/NCES_SD_names.rds")
-```
 
 ## child poverty rate (SAIPE)
 ```{r SAIPE}
@@ -2994,28 +2904,6 @@ saveRDS(saipe1019, file = "Data/saipe1019.rds")
 ```
 
 ##Edfacts
-```{r}
-library(educationdata)
-
-edfact1019_grade3_8 <- get_education_data(level = "school-districts",
-    source = "edfacts",
-    topic = "assessments",
-    filters = list(year = 2010:2018, grade_edfacts = c(3, 8)))
-
-str(edfact1019_grade3_8)
-
-edfact1018_grade3_8<-edfact1019_grade3_8%>%
-  select(year, leaid, grade_edfacts, read_test_pct_prof_midpt, math_test_pct_prof_midpt)%>%
-  mutate(
-    year = as.character(year),
-    read_test_pct_prof_midpt = if_else(read_test_pct_prof_midpt < 0, NA_real_, read_test_pct_prof_midpt),
-    math_test_pct_prof_midpt = if_else(math_test_pct_prof_midpt < 0, NA_real_, math_test_pct_prof_midpt)
-    )
-
-summary(edfact1018_grade3_8)
-
-saveRDS(edfact1018_grade3_8, file = "Data/edfact1018_grade3_8.rds")
-```
 
 ## Stanford Education Data Archive (SEDA) 
 ```{r data loading}
@@ -3159,17 +3047,6 @@ library(tidycensus)
 census_api_key(Sys.getenv("CENSUS_API_KEY"), install = TRUE, overwrite = TRUE)
 ```
 ### socioeconomic vars
-```{r getting variable names}
-V<-list()
-
-for (i in 2009:2019) {
-  v <- load_variables(i, "acs5/profile", cache = TRUE)
-  V[[as.character(i)]] <- v
-}
-
-
-view(V[["2015"]])
-```
 
 ```{r 2010-2014}
 library(tidycensus)
@@ -3347,27 +3224,6 @@ saveRDS(ACS_SD_1019, file = "Data/ACS_SD_1019.rds")
 ```
 
 ### potential IV for Heckman two-step
-```{r age 65+ population, include = FALSE}
-V<-list()
-
-
-for(i in 2010:2019){
-  v <- load_variables(i, "acs5/profile", cache = TRUE) %>%
-    select(name, label) %>%
-    mutate(year = as.character(i))
-  
-  V[[as.character(i)]] <- v
-}
-
-# join all years by name
-V_joined <- reduce(V, full_join, by = "name")
-
-V_joined%>%
-  filter(name %in% c("DP05_0021P", "DP05_0024P"))
-
-# (2010-2016) DP05_0021P; Percent!!Estimate!!SEX AND AGE!!Total population!!65 years and over
-# (2017-2019) DP05_0024P:Percent Estimate!!SEX AND AGE!!Total population!!65 years and over
-```
 
 ```{r 2010-16, include = FALSE}
 states <- c("AR", "AZ", "CA", "CO", "CT", "FL", "GA", "IA", "ID", "IL", 
@@ -3458,28 +3314,6 @@ for(i in 2017:2019){
 Elderly2 <- bind_rows(ACS_data)
 ```
 
-```{r variable for 55+ recently moved in}
-V<-list()
-
-for(i in 2010:2019){
-  v <- load_variables(i, "acs5", cache = TRUE) %>%
-    select(name, label) %>%
-    mutate(year = as.character(i))
-  
-  V[[as.character(i)]] <- v
-}
-
-# join all years by name
-V_joined_B <- reduce(V, full_join, by = "name")
-
-# B07001_001: total pop
-# B07001_012, B07001_013, B07001_014, B07001_015, B07001_016: estimate total; 55 to 59 years, 60 to 64 years, 65 to 69 years, 70 to 74 years, 75 years and over
-# B07001_028, B07001_029, B07001_030, B07001_031, B07001_032: Estimate!!Total!!Same house 1 year ago!!55 to 59 years, 60 to 64 years, 65 to 69 years, 70 to 74 years, 75 years and over
-# B07001_044, B07001_045, B07001_046, B07001_047, B07001_048: Estimate!!Total!!Moved within same county!!55 to 59 years, 60 to 64 years, 65 to 69 years, 70 to 74 years, 75 years and over
-
-V_joined_B%>%
-  filter(name %in% c("DP05_0021P", "DP05_0024P"))
-```
 
 ```{r 55+ recently moved in, include = FALSE}
 variables <- c(
@@ -3690,43 +3524,6 @@ saveRDS(otherrevenues_clean, file = "Data/otherrevenues_clean.rds")
 ```
 
 ## NaNDA (voting, partisanship) - 
-```{r voting data}
-load("../District-level/School District/ICPSR_voting/DS0001/38506-0001-Data.rda")
-
-names(da38506.0001)
-
-#fips code for county?
-fips_lookup <- tidycensus::fips_codes %>%
-  distinct(state_code, state) %>%  # state_code = "01", state = "AL"
-  rename(state_fips = state_code,
-         state_c    = state)
-
-Partisanship_1018 <- da38506.0001%>%
-  select(STCOFIPS10, YEAR, PARTISAN_INDEX_DEM)%>%
-  mutate(
-    across(c("STCOFIPS10", "YEAR"), as.character)
-         )%>%
-  mutate(state_fips = str_sub(STCOFIPS10, 1, 2)) %>%
-  left_join(fips_lookup%>%select(state_fips, state_c), by = "state_fips")%>%
-  filter(as.numeric(YEAR) > 2009 & as.numeric(YEAR) < 2019)%>%
-  select(-state_fips)
-
-# skimr::skim(Partisanship_1018)
-# explore the missing data
-# temp<-Partisanship_1018%>%
-#   filter(is.na(PARTISAN_INDEX_DEM))
-# table(temp$YEAR, temp$state_c)
-
-Partisanship_1018_clean<-Partisanship_1018 %>%
-  mutate(YEAR = as.integer(YEAR)) %>%
-  group_by(STCOFIPS10) %>%
-  complete(YEAR = 2010:2019) %>%          # fill in missing years
-  fill(PARTISAN_INDEX_DEM, state_c, .direction = "down") %>%  # carry forward
-  filter(YEAR >= 2010 & YEAR <= 2019) %>% # keep 2011-2019 only
-  ungroup()
-
-saveRDS(Partisanship_1018_clean, file = "Data/Partisanship_1018_clean.rds")
-```
 
 
 #------------------------------Joining Data----------------------------------
@@ -4445,7 +4242,6 @@ skimr::skim(result$principal_real)
 ```
 
 
-
 ## adding Charter enrollment share
 
 ```{r data}
@@ -4602,283 +4398,5 @@ skimr::skim(Essay2_reg)
 ```
 
 
-
 #-----------------------------------DONT RUN -----------------------------------
 #Essay bond level data
-```{r Essay2 bond level data}
-names(Essay2)
-
-Essay2_bond<-Essay2%>%
-  select(
-    #issuer(bond)info
-    year, state_c, Issuer, issuer_long_name_c, issue_id_l, maturity_id_l, cusip_c, issue_description_c, offering_date_d, years_to_maturity,
-    #credit rating, TIC
-    moody_undlt_f, TIC, offering_yield_f, 
-    ln_maturity_principal, put_flag, call_flag, competitive, bank_qualified, refunding, 
-    tax_exmp_fed, tax_exmp_state, enhancement, insured, unlimitedGO, 
-    LEAID, SCH_CHAR_pct, ln_enrollment, enrollment_trend, minority_pct, city, debt_pp, Rev_local_p, LEA_Admin_pp, poverty_children_pct, seda_avg_weighted
-    )
-
-saveRDS(Essay2_bond, file = "cleaned/Essay2_bond.rds")
-
-temp<-Essay2_bond%>%distinct(issue_id_l, .keep_all = TRUE)#22539
-summary(Essay2_bond)
-table(Essay2_bond$state_c)
-```
-# Mergent  Bond ratings
-```{r rating - fitch}
-ratingf <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/RATINGF.DLM", delim = "|", col_names = c("issue_id_l", "maturity_id_l", "cusip_c", "rating_type_c", "rating_c", "rating_action_c", "rating_date_d", "rating_alert_c", "enhancement_type_c", "enhancement_provider_c"))%>%
-  select(-c(X11))
-
-ratingfh <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/RATINGFH.DLM", delim = "|", col_names = c("issue_id_l", "maturity_id_l", "cusip_c", "rating_type_c", "rating_c", "rating_action_c", "rating_date_d", "rating_alert_c"))%>%
-  select(-c(X9))
-
-ratingf_clean <- ratingf%>%
-  filter(!(rating_c %in% c("NR", "W", "WD")), #ratings 'Paid In Full' or 'Not Rated' or 'Withdrawn' is excluded
-         rating_date_d > 20110000,
-         rating_date_d < 20191231)%>%
-  distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d)
-
-ratingfh_clean <- ratingfh%>%
-  filter(!(rating_c %in% c("PIF", "W", "WD")), #ratings 'Paid In Full' or 'Not Rated' or 'Withdrawn' is excluded
-         rating_date_d > 20110000,
-         rating_date_d < 20191231)%>%
-  distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d)
-
-Fitch1119<-rbindlist(list(ratingf_clean, ratingfh_clean), fill = TRUE)%>%
-  filter(rating_type_c %in% c("ENH_LT", "INS_LT", "LT", "UND_LT"))%>%
-  distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d)%>%
-  mutate(company = "Fitch")
-
-
-Fitch1119%>%
-  distinct(cusip_c) #491,142 bonds
-
-Fitch1119%>%
-  group_by(cusip_c)%>%
-  mutate(n = n())%>%
-  summary() # each cusip has 1-69 ratings (median is 3 during 11 years)
-
-saveRDS(Fitch1119, file = "Data/Fitch1119.rds")
-```
-
-
-
-```{r rating - S&P}
-ratings <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/RATINGS.DLM", delim = "|", col_names = c("issue_id_l", "maturity_id_l", "cusip_c", "rating_type_c", "rating_c", "creditwatch_c", "rating_date_d", "outlook_c"))%>%
-  select(-c(X9))%>%
-  distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d)%>%
-  filter(
-    rating_type_c %in% c("ENH_LT", "INS_LT", "LT", "UND_LT"),
-    rating_date_d > 20110000,
-    rating_date_d < 20191231
-    )
-
-ratingsh <- read_delim("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/ReceivedNov2020/RATINGSH.DLM", delim = "|", col_names = c("issue_id_l", "maturity_id_l", "cusip_c", "rating_type_c", "rating_c", "creditwatch_c", "rating_date_d", "outlook_c"))%>%
-  select(-c(X9))%>%
-  distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d)%>%
-  filter(
-    rating_type_c %in% c("ENH_LT", "INS_LT", "LT", "UND_LT"),
-    rating_date_d > 20110000,
-    rating_date_d < 20191231
-    )
-
-SP1119<-rbindlist(list(ratings, ratingsh), fill = TRUE)
-
-table(SP1119$rating_c)
-
-ratings_LT <-c("AAA",
-               "AA+", "AA", "AA-", 
-               "A+", "A", "A-", 
-               "BBB", "BBB-", "BBB+",
-               "BB", "BB-", "BB+",
-               "B", "B-", "B+",
-               "CCC", "CCC-", "CCC+",
-               "CC",
-               "C", 
-               "D"
-               )
-
-SP1119 <- SP1119%>%
-  filter(
-    rating_c %in% ratings_LT #only including LT ratings
-         )%>%
-  distinct(issue_id_l, maturity_id_l, cusip_c, rating_type_c, rating_c, rating_date_d)%>%
-  mutate(company = "SP")
-
-saveRDS(SP1119, file = "Data/SP1119.rds")
-```
-
-```{r merge the ratings}
-Moodys1119<- readRDS("Data/Moodys1119.rds")
-Fitch1119 <- readRDS("Data/Fitch1119.rds")
-SP1119 <- readRDS("Data/SP1119.rds")
-
-names(Moodys1119)
-names(Fitch1119)
-names(SP1119)
-
-CreditRatings1119<-rbindlist(list(Moodys1119, Fitch1119, SP1119), fill = TRUE)
-
-saveRDS(CreditRatings1119, file = "Data/CreditRatings1119.rds")
-```
-
-```{r Moody with Mergent}
-mergent_withoutratings_0919 <- readRDS("Data/mergent_withoutratings_0919.rds")
-Moodys1119<- readRDS("Data/Moodys1119.rds")
-
-
-mergent_withMoodys_1119<-mergent_withoutratings_0919%>%
-  filter(
-    offering_date_d > 20110000,
-    offering_date_d < 20191231
-  )%>%
-  left_join(Moodys1119%>%
-              filter(rating_type_c %in% c("LT", "UND_LT"))%>%
-              select(-company),
-            by = c("issue_id_l", "maturity_id_l", "cusip_c")
-              )%>%
-  mutate(enhancement = case_when(
-    is.na(enhancement) ~ 0,
-    TRUE ~ enhancement
-    )
-    )
-
-table(mergent_withMoodys_1119$rating_type_c)
-
-mergent_withMoodys_1119_clean<-mergent_withMoodys_1119%>%
-  mutate(offering_year = substr(as.character(offering_date_d), 1, 4))%>%
-  filter(!is.na(rating_type_c))
-
-saveRDS(mergent_withMoodys_1119_clean, file = "Data/mergent_withMoodys_1119_clean.rds")
-```
-
-# Mergent bonddata until 2018
-```{r addlcred, bondinfo, issinfo files}
-setwd("G:/My Drive/Research/Data/Borrowing/FRC_data/Mergent/2018")
-
-file_names <- list.files(pattern = "*.sas7bdat")
-file_names <- file_names[c(1, 5, 11)]
-
-# Create an empty list to store data frames
-data_list <- list()
-
-# Loop through each file name and read the corresponding CSV file
-for (file in file_names) {
-  data <- read_sas(file)
-  data_list[[file]] <- data  # Store each data frame in the list
-  }
-
-addlcred<-data_list[[1]]%>%
-  distinct(issue_id_l, maturity_id_l)%>%
-  mutate(enhancement = 1)
-summary(addlcred)
-  
-bondinfo <- data_list[[2]]%>%
-  filter(settlement_date_d > 20110000 & settlement_date_d < 20191231)%>%
-  select(c(issue_id_l, maturity_id_l, cusip_c, coupon_f, maturity_date_d, maturity_amount_f, coupon_code_c, debt_type_c, capital_purpose_c, total_maturity_offering_amt_f, tax_code_c, state_tax_i, project_name_c, use_of_proceeds_c, security_code_i, dated_date_d, bond_insurance_code_c))
-
-summary(bondinfo)
-
-issinfo <- data_list[[3]]%>%
-  filter(offering_date_d > 20110000 & offering_date_d < 20191231)%>%
-  select(issue_id_l, issuer_long_name_c, issuer_short_name_c, state_c, issue_description_c, offering_type_c,total_offering_amount_f, offering_date_d, active_issue_i, reoffered_i)
-summary(issinfo)
-
-```
-
-```{r check the unique columns and duplicated}
-#bondinfo: cusip_c is unique (same as combination of issue id and maturity)
-num_rows_bondinfo <- nrow(bondinfo)
-num_unique_combinations <- bondinfo %>%
-  distinct(issue_id_l, maturity_id_l, cusip_c) %>%
-  nrow() 
-
-num_unique_issue <- bondinfo %>%
-  distinct(issue_id_l) %>%
-  nrow() 
-
-num_unique_issue_maturity <- bondinfo %>%
-  distinct(issue_id_l, maturity_id_l) %>%
-  nrow() 
-
-num_unique_cusip <- bondinfo %>%
-  distinct(cusip_c) %>%
-  nrow() 
-
-num_rows_bondinfo == num_unique_combinations #TRUE
-num_rows_bondinfo == num_unique_cusip #TRUE
-
-#issinfo: issuer_short_name_c, issue_id_l is 1:1 unique
-num_rows_issinfo <- nrow(issinfo)
-num_unique_combinations <- issinfo %>%
-  distinct(issuer_short_name_c, issue_id_l) %>%
-  nrow() 
-
-num_rows_issinfo == num_unique_combinations #TRUE
-```
-
-```{r left joing bondissue and credit ratings}
-
-bondinfo
-
-mergent_withoutratings_0918 <- bondinfo%>%
-  left_join(issinfo, by = "issue_id_l")%>%
-  left_join(addlcred, by = c("issue_id_l", "maturity_id_l"))
-
-sapply(mergent_withoutratings_0918, function(x) sum(is.na(x)))
-summary(mergent_withoutratings_0918)
-```
-
-```{r mergent_withoutratings_0918 clean}
-
-names(mergent_withoutratings_0918)
-
-table(mergent_withoutratings_0918$debt_type_c, useNA = "always")
-table(mergent_withoutratings_0918$state_c, useNA = "always")
-table(mergent_withoutratings_0918$tax_code_c, useNA = "always")
-table(mergent_withoutratings_0918$state_tax_i, useNA = "always")
-# table(mergent_withoutratings_0918$use_of_proceeds_c, useNA = "always")
-table(mergent_withoutratings_0918$security_code_i, useNA = "always")
-# table(mergent_withoutratings_0918$bond_insurance_code_c, useNA = "always")
-table(mergent_withoutratings_0918$state_c, useNA = "always")
-table(mergent_withoutratings_0918$offering_type_c, useNA = "always")
-table(mergent_withoutratings_0918$active_issue_i, useNA = "always")
-# table(mergent_withoutratings_0918$reoffered_i, useNA = "always")
-table(mergent_withoutratings_0918$enhancement, useNA = "always")
-
-table(mergent_withoutratings_0918$additional_credit_flag_i, mergent_withoutratings_0918$enhancement, useNA = "always")
-table(mergent_withoutratings_0918$additional_credit_flag_i, mergent_withoutratings_0918$bond_insurance_code_c, useNA = "always")
-
-mergent_withoutratings_0918_clean <- mergent_withoutratings_0918 %>%
-  filter(
-    coupon_f > 0 & maturity_amount_f >0, #a positive offering amount and coupon rate
-    tax_code_c %in% c("EXMP", "TAX"),
-    # security_code_i %in% c("D", "K"),
-    offering_type_c %in% c("COMP", "NEGO"),
-    !(state_c == "AS"|state_c == "GU"|state_c == "MP"|state_c == "VI"|state_c == "US"), # exclude issued by U.S. territories, except Puerto Rico
-    state_c == "GA"
-         )%>%
-  distinct(cusip_c)%>%
-  nrow() #10505
-
-mergent_withoutratings_0918_clean%>%
-  filter(state_c == "GA") #2087
-
-#compare with GA sample in previous data 
-
-bondratings_clean <- readRDS("G:/My Drive/Research/Data/Borrowing/cleaned/GA/bondratings_clean.rds") 
-bondratings_clean%>%
-  filter(settlement_date_d > 20110000 & settlement_date_d < 20200000,
-         state_c == "GA"
-         )%>%
-  distinct(cusip_c)%>%
-  nrow() #10073
-
-mergent_withoutratings_0918%>%
-  filter(state_c == "GA")%>%
-  distinct(cusip_c)%>%
-  nrow() #11070
-
-```
-

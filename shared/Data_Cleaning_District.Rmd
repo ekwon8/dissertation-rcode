@@ -322,80 +322,6 @@ saveRDS(GA_Districts_ALLID, file = "D:/Google Drive/My Drive/Research/Data/Distr
 ```
 
 
-```{r cleaning the data}
-NCES_district0814_select <- NCES_district0814 %>%
-  select(-c(AGCHRT, MIGRNT, TEACH, OTHGUI, BIEA, AGCHRT, RACECAT, PKOFFRD:UGOFFRD, PK:TRUGF, AMALM:ASALF, HIALM:HIALF, BLALM:BLALF, WHALM:TRALF, CDCODE_112:CHRTLEASTAT))
-
-NCES_district0814_GA <- NCES_district0814_select%>%
-  filter(FIPST == 13 & TYPE == 1)
-
-```
-
-
-### 2015-2016
-```{r 2015}
-setwd("D:/Google Drive/My Drive/Research/Data/District-level/School District/Local Education Agency (School District) Universe Survey Data")
-
-file_names <- list.files(pattern = "2015_.*\\.sas7bdat")
-
-# Create an empty list to store data frames
-data_list <- list()
-
-# Loop through each file name and read the corresponding CSV file
-for (file in file_names) {
-  data <- read_sas(file)
-  data_list[[file]] <- data  # Store each data frame in the list
-  }
-
-Reduce(intersect, lapply(data_list, names)) 
-# common variables: "SURVYEAR"  "FIPST"     "STABR"     "STATENAME" "SEANAME"   "LEAID"     "ST_LEAID"  "LEA_NAME" 
-
-for (i in 1:length(data_list)) {
-  data_list[[i]] <- data_list[[i]]%>%
-    filter(FIPST == 13)%>%
-    select(-c("SURVYEAR", "FIPST", "STABR","STATENAME", "SEANAME", "ST_LEAID",  "LEA_NAME" ))
-}
-
-# Perform left join iteratively on all data frames in the list
-NCES2015 <- reduce(data_list, left_join, by = "LEAID")
-
-# Data Cleaning a little
-NCES2015 <- NCES2015 %>%
-  mutate(SURVYEAR="2014", .before = LEAID)
-```
-
-```{r 2016}
-setwd("D:/Google Drive/My Drive/Research/Data/District-level/School District/Local Education Agency (School District) Universe Survey Data")
-
-file_names <- list.files(pattern = "2016_.*\\.sas7bdat")
-
-# Create an empty list to store data frames
-data_list <- list()
-
-# Loop through each file name and read the corresponding CSV file
-for (file in file_names) {
-  data <- read_sas(file)
-  data_list[[file]] <- data  # Store each data frame in the list
-  }
-
-Reduce(intersect, lapply(data_list, names)) 
-# common variables: "SURVYEAR"  "FIPST"     "STABR"     "STATENAME" "SEANAME"   "LEAID"     "ST_LEAID"  "LEA_NAME" 
-
-for (i in 1:length(data_list)) {
-  data_list[[i]] <- data_list[[i]]%>%
-    filter(FIPST == 13)%>%
-    select(-c("SURVYEAR", "FIPST", "STABR","STATENAME", "SEANAME", "ST_LEAID",  "LEA_NAME" ))
-}
-
-
-# Perform left join iteratively on all data frames in the list
-NCES2016 <- reduce(data_list, left_join, by = "LEAID")
-
-# Data Cleaning a little
-NCES2016 <- NCES2016 %>%
-  mutate(SURVYEAR="2015", .before = LEAID)
-```
-
 ### 2017-2019
 ```{r 2017}
 setwd("D:/Google Drive/My Drive/Research/Data/District-level/School District/Local Education Agency (School District) Universe Survey Data")
@@ -652,50 +578,10 @@ NCES2019 <- NCES2019 %>%
 ```
 
 
-
-
-
-
 ## Local Education Agency (School District) Finance Survey (F-33) Data 
 
 ## This part is old version (fy 08-20 only) that will not be executed.
-```{r select the variables I need, eval=FALSE}
-# The code will not be executed.
 
-Fin08_sub<- Fin08 %>%
-  select(LEAID, 	CENSUSID, 	FIPST, 	CONUM, 	CSA, 	CBSA, 	NAME, 	SCHLEV, 	AGCHRT, 	YEAR, 	CCDNF, 	CENFILE, 	GSLO, 	GSHI, 	TOTALREV, 	TFEDREV, 	TSTREV, 	TLOCREV, 	TOTALEXP, 	TCURELSC, 	TCURINST, 	TCURSSVC, 	TCUROTH, 	TNONELSE, 	TCAPOUT, 	L12, 	M12, 	Q11, 	I86, 	"_19H", 	"_21F", 	"_31F", 	"_41F", 	"_61V", 	"_66V", 	W01, 	W31, 	W61)%>%
-  filter(FIPST == "13")
-
-Fin08_sub
-```
-
-```{r subsetting all data frames 08-20, eval=FALSE}
-# The code will not be executed.
-
-data_frame_names <- sprintf("Fin%02d", 8:20)
-
-# Variables to check
-columns_to_select <- c("LEAID", 	"CENSUSID", 	"FIPST", 	"CONUM", 	"CSA", 	"CBSA", 	"NAME", 	"SCHLEV", 	"AGCHRT", 	"YEAR", 	"CCDNF", 	"CENFILE", 	"GSLO", 	"GSHI", 	"TOTALREV", 	"TFEDREV", 	"TSTREV", 	"TLOCREV", 	"TOTALEXP", 	"TCURELSC", 	"TCURINST", 	"TCURSSVC", 	"TCUROTH", 	"TNONELSE", 	"TCAPOUT", 	"L12", 	"M12", 	"Q11", 	"I86", 	"_19H", 	"_21F", 	"_31F", 	"_41F", 	"_61V", 	"_66V", 	"W01", 	"W31", 	"W61")
-
-# Loop through each data frame and create subsets
-for (data_frame_name in data_frame_names) {
-  # Get the actual data frame
-  data_frame <- get(data_frame_name)
-  
-  # Select the specified columns
-  data_frame_sub <- data_frame %>% 
-    select(all_of(columns_to_select))%>%
-    filter(FIPST == "13")
-  
-  # Assign the subset to a new variable with the suffix "_sub"
-  assign(paste0(data_frame_name, "_sub"), data_frame_sub)
-  
-  # Optional: print the first few rows of the subset to verify
-  cat("Subset of", data_frame_name, ":\n")
-  print(head(data_frame_sub))
-  cat("\n")
-}
-```
 
 ```{r append them, eval=FALSE}
 subset_names <- sprintf("Fin%02d_sub", 8:20)
@@ -772,42 +658,6 @@ Fin95_20_clean <- Fin95_20 %>%
 ```
 
 
-```{r check for unique columns}
-# check unique rows based on two variables
-num_rows <- nrow(Fin95_20_clean)
-num_unique_combinations <- Fin95_20_clean %>%
-  distinct(Year, CENSUSID) %>%
-  nrow() 
-
-num_rows == num_unique_combinations #False
-
-# count non-unique rows
-non_unique_rows <- Fin95_20_clean %>%
-  group_by(Year, CENSUSID) %>%
-  filter(n() > 1) %>%
-  ungroup()
-
-# Display non-unique rows - state charter schools and correction center etc..
-non_unique_rows
-```
-
-```{r check every district show up all years}
-# Group by CENSUSID and count the number of unique years for each CENSUSID
-censusid_year_counts <- Fin95_20_clean %>%
-  group_by(CENSUSID) %>%
-  mutate(unique_years = n_distinct(Year)) %>%
-  ungroup()
-
-# Filter CENSUSID that do not appear in every year
-non_complete_censusids <- censusid_year_counts %>%
-  filter(unique_years < 26)
-
-non_complete_censusids
-
-# Count the number of such CENSUSID
-nrow(non_complete_censusids)
-```
-
 ```{r further cleaning}
 # SCHLEV (removing RESA)
 table(Fin95_20_clean$SCHLEV)
@@ -847,32 +697,6 @@ write.csv(Fin95_20_clean, "D:/Google Drive/My Drive/Research/Data/District-level
 # Save a single object
 saveRDS(Fin95_20_clean, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/Fin95_20_clean.rds")
 
-```
-
-```{r leftjoin two files}
-# Fin95_20_clean is DVs and System_chartered_long is IV
-Synth95_20 <- Fin95_20_clean %>% 
-  left_join(System_chartered_long, by = c("LEAID", "CENSUSID", "Year" = "Year_lag"))
-
-Synth95_20_nolag <- Fin95_20_clean %>% 
-  left_join(System_chartered_long, by = c("LEAID", "CENSUSID", "Year"))
-
-Synth95_20 <- Synth95_20%>%
-  select(-c("Year.y"))%>%
-  rename(Year_NCES = Year)%>%
-  select(Year_NCES, NAME, System, everything())
-
-Synth95_20_nolag <- Synth95_20_nolag%>%
-  select(-c("Year_lag"))%>%
-  rename(Year_NCES = Year)%>%
-  select(Year_NCES, NAME, System, everything())
-
-#write csv
-write.csv(Synth95_20, "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/Synth95_20.csv", row.names = FALSE)
-
-# Save a single object
-saveRDS(Synth95_20, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/Synth95_20.rds")
-saveRDS(Synth95_20_nolag, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/Synth95_20_nolag.rds")
 ```
 
 
@@ -1037,99 +861,11 @@ crct0410_clean <-crct0410_clean%>%
 
 ```
 ### append crct0410_clean and crct1114_clean
-```{r}
-
-#compare the variables in two datasets
-setdiff(names(crct0410_clean), names(crct1114_clean))
-setdiff(names(crct1114_clean), names(crct0410_clean)) # only differences are "LONG_SCHOOL_YEAR" "SCHOOL_DSTRCT_NM"
-
-#append
-crct0414 <- bind_rows(crct0410_clean, crct1114_clean)
-
-#write csv
-write.csv(crct0414, "Data/crct0414.csv", row.names = FALSE)
-
-# Save a single object
-saveRDS(crct0414, file = "Data/crct0414.rds")
-
-```
 
 ```{r clean crct0414}
-crct0414_clean <-crct0414%>%
-  select(-c(LONG_SCHOOL_YEAR, SCHOOL_DSTRCT_NM))%>%
-  #removing rows with NA for SCHOOL_DISTRCT_CD
-  filter(!is.na(SCHOOL_DISTRCT_CD))%>%
-  # cleaning subgroup & subject names
-  mutate(
-    subgroup = case_when(
-      subgroup == "Black or African American" ~ "Black",
-      subgroup %in% c("Limited Proficient", "Limited English Proficient") ~ "LEP",
-      TRUE ~ subgroup
-      ),
-    subject = case_when(
-      subject == "English Language Arts" ~ "English",
-      subject == "Mathematics" ~ "Math",
-      TRUE ~ subject
-      )
-    )%>%
-  filter(
-    subgroup %in% c("All Students","Male","White","Black","Hispanic","Economically Disadvantaged","Students with Disabilities","Migrant","LEP"),
-    subject %in% c("English", "Math"),
-    #only the independent school districts
-    SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID
-    )
-
-
-
-# Descriptive analysis for cleaning
-# install.packages("psych")
-library(psych)
-describe(crct0414_clean)
-
-# install.packages("skimr")
 library(skimr)
-skim(crct0414_clean)
-
-crct0414_clean%>%filter(is.na(SCHOOL_DISTRCT_CD)) #Something with 2009 Math and possibly a school with INSTN_NAME == 76
-crct0414_clean%>%filter(INSTN_NAME == 76)
-crct0414_clean%>%filter(DOES_NOT_MEET_PERCENT>100)
-
-#categorical variables
-table(crct0414_clean$year, crct0414_clean$subject)
-
-crct0414_clean%>%filter(INSTN_NUMBER == "ALL")%>%filter(SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID)%>%select(year)%>%table()
-
-table(crct0414_clean$grade)
-table(crct0414_clean$subgroup)
-table(crct0414_clean$subject)
-unique(crct0414_clean$subgroup)
-
-
-#for school district only
-crct0414_sd <-crct0414_clean%>%
-  #removing rows with NA for SCHOOL_DISTRCT_CD and leaving only school districts
-  filter(INSTN_NUMBER == "ALL"&!SCHOOL_DISTRCT_CD=="ALL")
-
-table(crct0414_sd$SCHOOL_DISTRCT_CD)
-length(unique(crct0414_sd$SCHOOL_DISTRCT_CD)) # checking if there is 180 SD
-
-jmv::descriptives(  data = crct0414_sd,   formula = NUM_TESTED_CNT+ DOES_NOT_MEET_PERCENT     
-               ~ grade+year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
-
-# it turns out that the data is only unbalance for grade 1&2 since 2011
-crct0414_sd %>%
-  filter(subgroup == "All Students")%>%
-  select(year, subject, grade)%>%
-  table
 ```
 
-```{r save the file}
-#write csv
-write.csv(crct0414_sd, "Data/crct0414_sd.csv", row.names = FALSE)
-
-# Save a single object
-saveRDS(crct0414_sd, file = "Data/crct0414_sd.rds")
-```
 
 ## (EOCT grade is not by grade & math scores is not compatible too.. I may not use it) EOCT
 ### 2011-2014 data
@@ -1174,32 +910,6 @@ eoct1114 <- bind_rows(list_1114)
 # [13] "DOES_NOT_MEET_PERCENT" "MEETS_PERCENT"         "EXCEEDS_PERCENT"
 ```
 
-```{r Cleaning}
-eoct1114_clean <- eoct1114 %>%
-  mutate(year = str_sub(LONG_SCHOOL_YEAR, 1, 2) %>% paste0(str_sub(LONG_SCHOOL_YEAR, -2, -1)))%>%
-  rename(grade = ACDMC_LVL,
-         subgroup = SUBGROUP_NAME,
-         subject = TEST_CMPNT_TYP_NM
-         )%>%
-  select(year, everything())%>%
-  mutate(across(10:16, as.numeric),
-         across(1:9, as.character))
-
-head(eoct1114_clean)
-
-# grade 9 is the largest group 
-eoct1114_clean%>%
-  filter(SCHOOL_DISTRCT_CD== "ALL"&subgroup =="All Students")%>%
-  select(year, grade, NUM_TESTED_CNT)%>%
-  group_by(grade)%>%
-  summarise(total_tested = sum(NUM_TESTED_CNT, na.rm = TRUE))
-
-#9th Grade Literature and Composition & Mathematics-1 for grade 9
-table(eoct1114_clean$grade, eoct1114_clean$subject)
-
-eoct1114_clean<-eoct1114_clean%>%
-  filter(grade == "9" & subject %in% c("9th Grade Literature and Composition"))
-```
 
 ### THIS IS NOT BY GRADE!!!!! 2004-2010 data 
 
@@ -1344,7 +1054,6 @@ crct0414_clean <-crct0414%>%
     #only the independent school districts
     SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID
     )
-
 
 
 # Descriptive analysis for cleaning
@@ -1818,114 +1527,7 @@ table(SAT1116_clean$year, SAT1116_clean$TEST_CMPNT_TYP_CD  )
 ```
 
 ```{r SAT oldformat 2004-2010}
-
-list_oldformat0410<-list_oldformat[1:7]
-sapply(list_oldformat0410, function(x) names(x))
-
-#2004
-SAT2004 <- list_oldformat[[1]]
-
-SAT2004_long <- SAT2004%>% 
-  mutate(year = 2004)%>%
-  separate_wider_delim(SysSchoolID, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>% 
-  filter(SysSchoolID_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  slice(-c(2220, 2221))%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent.Total.All.Students","Recent.Verbal.All.Students","Recent.Math.All.Students", "Number.Taken.All.Students"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
 library(janitor)
-
-#2005
-
-SAT2005 <- list_oldformat[[2]]
-
-names(SAT2005_long)
-table(SAT2005_long$SysSchoolID_ok)
-
-SAT2005_long <- SAT2005%>%
-  mutate(year = 2005)%>%
-  separate_wider_delim(SysSchoolID, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>%
-  filter(SysSchoolID_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent Total All Students", "Recent Verbal All Students", "Recent Math All Students", "Number Taken All Students"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
-
-#2006
-
-SAT2006 <- list_oldformat[[3]]
-view(SAT2006)
-
-SAT2006_long <- SAT2006%>%
-  mutate(year = 2006)%>%
-  separate_wider_delim(SysSchoolID, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>%
-  filter(SysSchoolID_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent Total All Students", "Recent Verbal All Students", "Recent Math All Students", "Number Taken All Students"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
-
-view(SAT2006_long)
-
-#2007
-
-SAT2007 <- list_oldformat[[4]]
-view(SAT2007)
-names(SAT2007)
-
-SAT2007_long <- SAT2007%>%
-  mutate(year = 2007)%>%
-  separate_wider_delim(SysSchoolID, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>%
-  filter(SysSchoolID_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent Total0", "Recent Verbal0", "Recent Math0", "Number Taken0"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
-
-view(SAT2007_long)
-
-#2008
-
-SAT2008 <- list_oldformat[[5]]
-view(SAT2008)
-names(SAT2008)
-
-SAT2008_long <- SAT2008%>%
-  mutate(year = 2008)%>%
-  separate_wider_delim(SysSchoolId, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>%
-  filter(SysSchoolId_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent Total0", "Recent Verbal0", "Recent Math0", "Number Taken0"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
-
-view(SAT2008_long)
-
-#2009
-
-SAT2009 <- list_oldformat[[6]]
-view(SAT2009)
-names(SAT2009)
-
-SAT2009_long <- SAT2009%>%
-  mutate(year = 2009)%>%
-  separate_wider_delim(SysSchoolId, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>%
-  filter(SysSchoolId_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent Total0", "Recent Verbal0", "Recent Math0", "Number Taken0"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
-
-#2010
-
-SAT2010 <- list_oldformat[[7]]
-view(SAT2010)
-names(SAT2010)
-
-SAT2010_long <- SAT2010%>%
-  mutate(year = 2010)%>%
-  separate_wider_delim(SysSchoolId, delim = ":", names = c("SCHOOL_DISTRCT_CD", "INSTN_NUMBER"), too_many = "debug")%>%
-  filter(SysSchoolId_ok == "TRUE", INSTN_NUMBER == "ALL" & SCHOOL_DISTRCT_CD %in% GA_Districts_ALLID$STID )%>%
-  select(c("year", "SCHOOL_DISTRCT_CD", "Recent Total0", "Recent Verbal0", "Recent Math0", "Number Taken0"))%>%
-  mutate(across(1:2, as.character),
-         across(3:6, as.numeric))
-
-setNames(rev(SAT2004_long), names(SAT2010_long))
 ```
 
 ```{r combine 2004-2010}
@@ -2152,68 +1754,7 @@ system_tests_status<-SEDA_CRCT_SAT_ACT %>%
 ```
 
 ```{r descriptive}
-
-str(system_tests_status)
-summary(system_tests_status)
-glimpse(system_tests_status)
-
-table(system_tests_status$year)
-table(system_tests_status$year, system_tests_status$SWSS)
-
-# skimr: a more detailed, prettier table
-skimr::skim(system_tests_status)
-
-system_tests_status%>%filter(is.na(grade))
-names(system_tests_status)
-table(system_tests_status$year, system_tests_status$grade)
-
-system_tests_status%>%filter(grade == "3" & subgroup == "All Students" & contract == "1")%>% select(year, SWSS, charter) %>% count (year, SWSS, charter)
-
-
-#distriburion & density plots
-## grade 5
-
 library(ggplot2)
-plots <- system_tests_status%>%
-  filter(grade == "5" & subgroup == "All Students" & subject == "Math")
-
-table(plots$subject)
-
-# histogram + density overlay for one variable
-ggplot(plots, aes(x = MEETS_PERCENT)) +
-  geom_density()
-ggplot(plots, aes(x = SEDA_avg_score)) +
-  geom_density()
-
-# boxplots by group
-ggplot(plots, aes(x = as.character(charter), y = SEDA_avg_score)) +
-  geom_boxplot()
-ggplot(plots, aes(x = as.character(SWSS), y = SEDA_avg_score)) +
-  geom_boxplot()
-ggplot(plots, aes(x = as.character(charter), y = SEDA_avg_score)) +
-  geom_boxplot()+
-  facet_wrap(~ year)
-
-plots <- system_tests_status%>%
-  filter(grade == "12" & subject %in% c("ACT_composite", "SAT_Combined"))
-
-ggplot(plots, aes(x = SAT_score)) +
-  geom_density()+
-  facet_wrap(~ year)
-ggplot(plots, aes(x = ACT_score)) +
-  geom_density()+
-  facet_wrap(~ year)
-
-# boxplots by group
-ggplot(plots, aes(x = as.character(contract), y = SAT_score)) +
-  geom_boxplot()+
-  facet_wrap(~ year)
-
-
-system_tests_status%>%filter(grade == "12" & year > 2016)%>%count(subject)
-
-model <- lm(SAT_score ~ contract, data = system_tests_status)
-summary(model)
 ```
 
 
@@ -2241,7 +1782,6 @@ GA_18_Finance <- Revenues_and_Expenditures_2018_DEC_10th_2018%>%
   select("year", everything())
   
   
-
 table(GA_18_Finance$`Revenues/Expenditures`)
 table(GA_18_Finance$Description)
 
@@ -2531,8 +2071,6 @@ NCES2_long <- NCES2%>%
 
 names(NCES2_long)
 ```
-
-
 
 
 ```{r NCES3}
@@ -2902,50 +2440,6 @@ write.csv(GA_voting0418, "Data/GA_voting0418.csv", row.names = FALSE)
 ```
 
 
-## CWIFT (LEA)
-
-```{r read tab delimited txt files, include = FALSE}
-setwd("Data/NCES/CWIFT")
-
-file_names <- list.files(pattern = "*LEA\\d{4}.txt")
-file_names
-
-# Create an empty list to store data frames
-data_list <- list()
-names(data_list)
-# Loop through each file name and read the corresponding CSV file
-for (file in file_names) {
-  data <- read.table(file, sep = '\t',header = TRUE)
-  data_list[[file]] <- data  # Store each data frame in the list
-  }
-```
-
-```{r append and clean the datasets}
-cwift1518_LEA <- rbindlist(data_list, fill = TRUE, idcol = TRUE)
-cwift1518_LEA_clean <- cwift1518_LEA%>%
-  mutate(Year = str_extract(.id, "(?<=CWIFT)\\d{4}"))%>%
-  select(-c(.id))%>%
-# Mutate to ensure all numbers have 7 digits, padding with zeros if needed
-  mutate(LEAID = as.character(LEAID),
-         LEAID = str_pad(LEAID, width = 7, side = "left", pad = "0"))%>%
-  select(Year, LEAID, LEA_CWIFTEST)
-
-table(nchar(cwift1518$LEAID))
-table(nchar(cwift1518_clean$LEAID))
-table(nchar(schooldistrict1518_long_clean$districtid))
-table(schooldistrict1518_long_clean$Year)
-```
-
-```{r leftjoin cwift and school district data}
-# schooldistrict1518_cwift <- schooldistrict1518_long_clean%>%
-#   left_join(cwift1518_clean, by = c("Year", "districtid" = "LEAID"))
-# 
-# summary(schooldistrict1518_cwift) # I may have to use county level data...?
-# saveRDS(schooldistrict1518_cwift, file = "cleaned/schooldistrict1518_cwift.rds")
-
-```
-
-
 ## CWIFT (county)
 
 ```{r read tab delimited txt files, include = FALSE}
@@ -2964,22 +2458,6 @@ for (file in file_names) {
   }
 ```
 
-```{r append and clean the datasets}
-cwift1518_county <- rbindlist(data_list, fill = TRUE, idcol = TRUE)
-cwift1518_county_clean <- cwift1518_county %>%
-  mutate(Year = str_extract(.id, "(?<=CWIFT)\\d{4}"))%>%
-  select(-c(.id))%>%
-# Mutate to ensure all numbers have 7 digits, padding with zeros if needed
-  mutate(CNTY_FIPS = as.character(CNTY_FIPS),
-         CNTY_FIPS = str_pad(CNTY_FIPS, width = 5, side = "left", pad = "0"))%>%
-  select(Year, CNTY_FIPS, CNTY_CWIFTEST)
-
-table(cwift1518_county_clean$Year)
-
-saveRDS(cwift1518_county_clean, file = "cleaned/cwift1518_county_clean.rds")
-write.csv(cwift1518_county_clean, "cleaned/cwift1518_county_clean.csv", row.names = FALSE)
-
-```
 
 #-------------------------------merge the variable for Essay 3------------------------------------
 
@@ -3034,7 +2512,6 @@ ACS0919_wide_clean <- ACS0919_wide%>%
   mutate(across(c("year" , "GEOID"), as.character))
   
   
-
 #NCES file: student teacher ratio, capital outlay, # ofadministors, enrollmemt, % of charter schools, locale, wage, capital outlay, expenditure per pupil
 NCES0419 <- readRDS("Data/NCES0419.rds")
 names(NCES0419) 
@@ -3051,7 +2528,6 @@ NCES0419%>%
          LOCREV_perpupil = TOTALREV/enrollment)%>%
   select("year", "LEAID", enrollment, LOCREVp, LOCREV_perpupil)%>%
   filter(if_any(everything(), is.na))
-
 
 
 NCES0419_clean <- NCES0419%>%
@@ -3289,217 +2765,6 @@ summary(Science)
 stargazer(Composite, English, Math, Reading, Science,  column.labels=c("Composite", "English", "Math", "Reading", "Science"), type = "html", out = "ACT_bivariate.html")
 ```
 
-```{r datafiles}
-Synth95_20 <- readRDS("Data/Synth95_20.rds")
-summary(Synth95_20)
-table(Synth95_20$YEAR)
-```
-
-
-```{r Replacing System_charter NAs with 0s}
-sapply(Synth95_20, function(x) sum(is.na(x)))
-
-Synth95_20_clean <- Synth95_20 %>%
-  mutate(System_charter = replace_na(System_charter, 0))
-
-Fin_95_20 <- Synth95_20_clean %>%
-  left_join(GA_Districts_ALLID, by = c("LEAID", "CENSUSID"))%>%
-  select(-c(NAME, System, SCHLEV, YEAR:GSHI))
-
-saveRDS(Fin_95_20, file = "Data/Fin_95_20.rds")
-
-
-Fin_95_20<-Fin_95_20 %>%
-  mutate(Federal = TFEDREV/TOTALREV*100,
-         State = TSTREV/TOTALREV*100,
-         Local = TLOCREV/TOTALREV*100,
-         Instr = TCURINST/TCURELSC*100,
-         Capital = TCAPOUT/TOTALEXP*100,
-         Interst = I86/TOTALEXP*100,
-         Ldebt = `_41F`/TOTALEXP*100,
-         Sdebt = `_66V`/TOTALEXP*100,
-         Debt = (`_41F`+`_66V`)/TOTALEXP*100,
-         Year = Year_NCES)
-
-sapply(Fin_95_20, function(x) sum(is.na(x)))
-
-Fin_ACT <- Fin_95_20 %>%
-  left_join(ACT04_20, by = c("Year", "SCHOOL_DISTRCT_CD"))%>%
-  select(-c(SCHOOL_DSTRCT_NM.x))%>%
-  rename(SCHOOL_DSTRCT_NM = SCHOOL_DSTRCT_NM.y)
-
-table(Fin_ACT$Year)
-sapply(Fin_ACT, function(x) sum(is.na(x)))
-
-saveRDS(Fin_ACT, file = "Data/Fin_ACT.rds")
-
-```
-
-```{r NCES Data }
-
-NCES <- read_csv("Data/ELSI_csv_export_6385476419332247712545.csv")
-
-NCES <- NCES [ -c(1,2,3,5, 22,73,106,123) ] #drop columns
-
-names(NCES)
-
-# Use melt to reshape the data
-NCES_long <- melt(setDT(NCES),
-                  measure = patterns("Total Number Operational Schools", "Total Number Operational Charter Schools", "Total Students All Grades", "Limited English Proficient", "Individualized", "Black or African American Students", "Pupil/Teacher Ratio", "Total Staff"),
-            variable.name = 'Year', value.name = c('Total_schools', 'Total_charter', 'Total_Student','LEP', 'SE', 'Black', 'PTR','Total_staff'))
-
-names(NCES_long)
-summary(NCES_long)
-table(NCES_long$`Locale [District] 2016-17`)
-
-NCES_clean <-NCES_long%>%
-  rename(LEAID =  "Agency ID - NCES Assigned [District] Latest available year", 
-         SCHOOL_DISTRCT_CD = "State Agency ID [District] 2016-17")%>%
-  mutate(Year=as.numeric(Year))%>%
-  mutate(Year=recode(Year, "1" = "2019", "2" = "2018", "3" = "2017", "4" = "2016", "5" = "2015", "6" = "2014", "7" = "2013", "8" = "2012", "9" = "2011", "10" = "2010", "11" = "2009", "12" = "2008", "13" = "2007", "14" = "2006", "15" = "2005", "16" = "2004"))%>%
-  mutate(City = ifelse(`Locale [District] 2016-17` == "11-City: Large"|`Locale [District] 2016-17` == "12-City: Mid-size"|`Locale [District] 2016-17` == "13-City: Small",1,0))%>%
-  mutate(SCHOOL_DISTRCT_CD = str_remove_all(SCHOOL_DISTRCT_CD, "GA-"))%>%  # deleting a word from a column, change the location at the same time
-  select(c(Year, SCHOOL_DISTRCT_CD, LEAID, City, Total_schools:Total_staff))%>%
-  mutate_at(c(5:12), as.numeric)
-
-summary(NCES_clean)
-table(NCES_clean$SCHOOL_DISTRCT_CD)
-describe(NCES_clean)
-```
-
-```{r leftjoing all}
-District_join <- Fin_ACT %>%
-  filter(Year != 2020)%>%
-  left_join(NCES_clean, by = c("Year", "SCHOOL_DISTRCT_CD"))%>%
-  select(-c(LEAID.x, LEAID.y))
-
-
-District_join <- District_join%>%
-  mutate(LEP =  LEP/Total_Student *100,
-         SE  =SE/Total_Student *100,
-         Black =Black/Total_Student *100)%>%
-  select(-c(Number_students, SCHOOL_DSTRCT_NM))
-
-describe(District_join)
-summary(District_join)
-table(District_join$Year) #2004-2019, 180 districts
-names(District_join)
-sapply(District_join, function(x) sum(is.na(x)))
-
-
-saveRDS(District_join, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/District_join.rds")
-write_dta(District_join, path = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/District_join.dta")
-
-```
-## Listwise-deletion 
-
-```{r}
-
-District_join_deletion <-District_join %>% 
-  filter(CENSUSID != 11513000100000) %>%
-  rowwise() %>% # you need to apply it within a rowwise() context because filter() operates on columns by default.
-  filter(all(!is.na(c(Composite, English, Math, Reading, Science)))) # checks if all values in the specified columns (Composite, English, Math, Reading, and Science) are not NA.
-
-table(District_join_deletion$Year)
-
-# Filter SCHOOL_DISTRCT_CD that do not appear in every year
-District_join_deletion<-District_join_deletion %>%
-  group_by(SCHOOL_DISTRCT_CD) %>%
-  mutate(unique_years = n_distinct(Year)) %>%
-  ungroup()%>%
-  filter(unique_years > 15)%>%
-  select(-c(Number_students, SCHOOL_DSTRCT_NM, unique_years))
-
-summary(District_join_deletion)
-table(District_join_deletion$Year) #62 school districts per year
-sapply(District_join_deletion, function(x) sum(is.na(x)))
-
-#save the file
-saveRDS(District_join_deletion, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/District_join_deletion.rds")
-write_dta(District_join_deletion, path = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/District_join_deletion.dta")
-
-```
-
-```{r}
-District_join_composite <-District_join %>% 
-  filter(CENSUSID != 11513000100000) %>% 
-  filter(!is.na(composite)) %>%
-  group_by(SCHOOL_DISTRCT_CD) %>%
-  mutate(unique_years = n_distinct(Year)) %>%
-  ungroup()%>%
-  filter(unique_years > 15)%>%
-  select(-c(Number_students, SCHOOL_DSTRCT_NM, unique_years))
-```
-
-#Other charter data ->District_join_GA
-```{r}
-chartershare <- read_csv("D:/Google Drive/My Drive/Research/Data/District-level/School District/D.csv")
-chartershare <- chartershare%>%
-  select(c(Year, AgencyID_GA, `Agency Name`, Incidents_rate, Attendance_Pct, Graduation_Pct, CollegeEnroll_Pct, Mobility, Charter_Enrollment_Pct, Charter_School_Pct ))%>%
-  mutate(Year = as.character(Year),
-         AgencyID_GA = as.character(AgencyID_GA))
-
-summary(chartershare)
-table(chartershare$Year) #2010-2019, 180 school districts per year
-sapply(chartershare, function(x) sum(is.na(x)))
-
-jmv::descriptives(  data = chartershare,   formula = Incidents_rate+ Attendance_Pct+ Graduation_Pct +CollegeEnroll_Pct + Mobility + Charter_Enrollment_Pct + Charter_School_Pct     
-               ~ Year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
-
-District_join_GA <- District_join %>%
-  left_join(chartershare, by = c("Year", "SCHOOL_DISTRCT_CD"="AgencyID_GA"))%>%
-  select(-c(`Agency Name`))
-
-jmv::descriptives(  data = District_join_GA,   formula = Incidents_rate+ Attendance_Pct+ Graduation_Pct +CollegeEnroll_Pct + Mobility + Charter_Enrollment_Pct + Charter_School_Pct     
-               ~ Year, n=F, mean = F, median=F, min=F, max=F, missing=T, sd = F)
-
-saveRDS(District_join_GA, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/District_join_GA.rds")
-write_dta(District_join_GA, path = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/District_join_GA.dta")
-
-```
-
-# School Finance Indicators Database (SFID) 
-```{r data files load}
-DCD <- read_dta("../School District/School Finance Indicators Database/DistrictCostDatabase_2025v5.dta")
-SID <- read_dta("../School District/School Finance Indicators Database/StateIndicatorsDatabase_2025.dta")
-Synth<-readRDS("D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/Synth.rds")
-
-DCD%>%filter(year>2003 & state_name == "Georgia")
-```
-
-```{r cleaning DCD file}
-DCD_cleaned <-DCD %>%
-  filter(year < 2021 & stabbr == "GA")%>%
-  select(-c(state_name, stabbr, asian, hisp, multi, pac))%>%
-  mutate(Year_NCES = as.character(year))
-
-head(DCD_cleaned)
-
-Synth09_20 <- Synth%>%
-  filter(Year_NCES> 2008)
-
-table(Synth09_20$Year_NCES)
-```
-
-```{r left_join}
-Synth09_20_DCD <-Synth09_20%>%
-  left_join(DCD_cleaned, by = c("Year_NCES", "LEAID"="leaid"))
-head(Synth09_20_DCD)
-summary(Synth09_20_DCD)
-
-Synth09_20_DCD%>%filter(Year_NCES == 2009 & System_charter==1)
-
-Synth09_20_DCD_without2009 <- Synth09_20_DCD%>%
-  filter(!(LEAID == "1301680"|LEAID == "1302310"|LEAID == "1303510"|LEAID == "1305460"))
-
-table(Synth09_20_DCD_without2009$Year_NCES)
-
-sapply(Synth09_20_DCD_without2009, function(x) sum(is.na(x))) # Nice Clean dataset
-saveRDS(Synth09_20_DCD_without2009, file = "D:/Google Drive/My Drive/Research/Data/District-level/Essay 2 & 3/Synth09_20_DCD_without2009.rds")
-
-```
-
-
 
 # Imputation
 
@@ -3560,84 +2825,12 @@ summary(Science)
 
 ##multiple imputation
 
-```{r check for unique columns}
-# check unique rows based on two variables
-num_rows <- nrow(Synth_ACT_clean)
-num_unique_combinations <- Synth_ACT_clean %>%
-  distinct(Year, SCHOOL_DISTRCT_CD) %>%
-  nrow() 
-
-num_rows == num_unique_combinations #TRUE
-
-# count non-unique rows
-non_unique_rows <- Synth_ACT_clean %>%
-  group_by(Year, SCHOOL_DISTRCT_CD) %>%
-  filter(n() > 1) %>%
-  ungroup()
-
-# Display non-unique rows - no
-non_unique_rows
-```
 
 #For those who consistently shows up at original ACT data (157cases)
-```{r Pattern of Missing Data Exploration}
-# Before moving on to determining the specifics of multiple imputation, we should first explore and see the pattern of missing data in our dataset.
 
-p_missing <- unlist(lapply(Synth_ACT_Imp1, function(x) sum(is.na(x))))/nrow(Synth_ACT_Imp1)
-sort(p_missing[p_missing > 0], decreasing = TRUE)
-```
-
-
-```{r check every district show up all years}
-# Group by SCHOOL_DISTRCT_CD and count the number of unique years for each CENSUSID
-Synth_ACT_Imp1 <- Synth_ACT_clean %>%
-  group_by(SCHOOL_DISTRCT_CD) %>%
-  mutate(unique_years = n_distinct(Year)) %>%
-  ungroup()%>%
-  filter(unique_years > 11)%>%
-  select(-c(unique_years))
-
-summary(Synth_ACT_Imp1)
-  
-
-table(Synth_ACT_clean$Year) 
-# 2004 2005 2006 2007 2008 2009 2010 2011 2012 2013 2014 2015 
-#  172  173  174  175  177  177  178  178  166  176  179  179 
-table(Synth_ACT_Imp1$Year) #157 cases per year
-
-```
 
 ```{r multiple imputation with mice}
 library(mice)
-set.seed(157)
-Synth_ACT.imp <- mice(Synth_ACT_Imp1, m = 5, method = 'pmm')
-#These authors suggest using a larger number like m = 100.
-
-# Show imputation 3
-tail(Synth_ACT_Imp1)
-tail(complete(Synth_ACT.imp, 3))
-
-# Show just the imputed values. Columns are imputations, rows are observations
-Synth_ACT.imp$imp
-
-# Extract the "tall" matrix which stacks the imputations
-Synth_ACT.comp <- complete(Synth_ACT.imp, "long", include = TRUE)
-table(Synth_ACT.comp$.imp)
-
-# Let's visualize the distribution of imputed and observed values.
-# `cci` returns logical whether its input is complete at each observation. 
-Synth_ACT.comp$Composite.NA <- cci(Synth_ACT_Imp1$Composite)
-# Note that the above uses the recylcing properties of matrixes/data.frame:
-#  The `cci` call returns length 25; but because values are recylced to the total
-#  number of rows in nhanes.comp, it replicates 6 times.
-head(Synth_ACT.comp[, c("Composite", "Composite.NA")])
-
-library(ggplot2)
-ggplot(Synth_ACT.comp,
-       aes(x = .imp, y = Composite, color = Composite.NA)) + 
-  geom_jitter(show.legend = FALSE,
-              width = .1)
-#Because we used the default method (pmm), we’re guaranteed not to have any extreme values. That isn’t the case for other methods, so this is a nice check.
 ```
 
 "with is a general use function in R that replicates using attach, running code, then running detach. However, when we pass a mids object (which is the output of a mice() call) to with, it because a special mice version which properly handles the imputations.
@@ -3645,21 +2838,9 @@ ggplot(Synth_ACT.comp,
 with can take any valid R command as its second argument, and applies it to each imputed data set. Some examples:"
 
 
-```{r multiple imputation with with}
-with(Synth_ACT.imp, mean(Composite))
-with(Synth_ACT.imp, t.test(Composite ~ System_charter))
-with(Synth_ACT.imp, lm(Composite ~ System_charter))
-```
 pool
 Finally, for any method which produces an object having both coef() and vcov() methods (run methods(coef) or methods(vcov) to see), such as lm, aov or lme (from lme4), the pool function can combine the individual coefficient estimates into one “pooled” estimate, based upon Rubin’s rules for pooling. As mentioned before, the point estimates are the strict average, but the standard errors are more complicated.
 
 Also useful is pool.r.squared for obtaining pooled R2
  estimates of linear models.
  
-```{r}
-mod1 <- with(Synth_ACT.imp, lm(Composite ~ System_charter))
-pool(mod1)
-round(summary(pool(mod1)), 3)
-pool.r.squared(mod1)
-```
-

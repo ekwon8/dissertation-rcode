@@ -23,11 +23,6 @@ library(stringr)
 
 # 2. web scraping (automation)
 
-```{r pressure, echo=FALSE}
-base_url <- "https://app3.doe.k12.ga.us/ows-bin/owa/fin_pack_revenue.entry_form"
-years <- 2004:2017
-
-```
 
 ```{r}
 # Scrape either Revenue or Expenditure report for a given year
@@ -82,67 +77,6 @@ for (year in years) {
 }
 
 ```
-```{r for just descriptive data}
-# # Loop through 1996 to 2017
-# years <- 1996:2017
-# all_results <- list()
-# 
-# for (year in years) {
-#   cat("Processing year:", year, "\n")
-#   
-#   revenue <- scrape_report(year, "Revenue Report")
-#   expenditure <- scrape_report(year, "Expenditure Report")
-#   
-#   if (!is.null(revenue)) all_results[[paste0(year, "_rev")]] <- revenue
-#   if (!is.null(expenditure)) all_results[[paste0(year, "_exp")]] <- expenditure
-#   
-#   Sys.sleep(1)  # be polite to server
-# }
-# 
-# 
-# # Filter list to only revenue entries
-# revenue_results <- all_results[str_ends(names(all_results), "_rev")]
-# 
-# # Function to rename any column starting with "FTE" to just "FTE"
-# rename_fte_columns <- function(df) {
-#   names(df) <- ifelse(startsWith(names(df), "FTE"), "FTE", names(df))
-#   return(df)
-# }
-# 
-# # Apply to every data frame in your list
-# revenue_results <- lapply(revenue_results, rename_fte_columns)
-# 
-# # See if variable names are compatible
-# ref_vars <- names(revenue_results[[1]]) #reference names
-# all_setequal <- sapply(revenue_results, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-# all_setequal
-# all(sapply(revenue_results, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
-# 
-# # Combine into one data frame
-# GA_9617_Revenue <- bind_rows(revenue_results)
-# names(GA_9617_Revenue)
-# #clean the combined data
-# GA_9617_Revenue_state <- GA_9617_Revenue%>%
-#   filter(`Sys No.` == "State Total")%>%
-#   select(-1)%>%
-#   select(Year, Type, everything())%>%
-#   mutate(
-#     across(1:4, ~ str_squish(gsub("\\*", "", as.character(.)))), # mutate column 1-4 into characters, remove asterisks, remove white space
-#     across(5:16, ~ as.numeric(gsub(",", "", .)))
-#     )%>%
-#   mutate(property = )
-# 
-# #descriptive
-# str(GA_0417_Revenue_clean)
-# psych::describe(GA_0417_Revenue_clean)
-# skimr::skim(GA_0417_Revenue_clean)
-# 
-# # missing values
-# GA_9617_Revenue_state %>% 
-#   filter(if_any(everything(), is.na))
-# 
-# write_csv(GA_0417_Revenue_clean, "Data/GA_0417_Revenue_clean.csv")
-```
 
 
 ```{r cleaning revenue data}
@@ -189,11 +123,6 @@ GA_0417_Revenue_clean %>%
 
 ```
 
-```{r save data}
-
-write_csv(GA_0417_Revenue_clean, "Data/GA_0417_Revenue_clean.csv")
-saveRDS(GA_0417_Revenue_clean, file = "Data/GA_0417_Revenue_clean.rds")
-```
 
 ```{r cleaning expenditure data}
 
@@ -235,11 +164,6 @@ GA_0417_expenditure %>%
 
 ```
 
-```{r save data}
-
-write_csv(GA_0417_expenditure, "Data/GA_0417_expenditure_clean.csv")
-saveRDS(GA_0417_expenditure, file = "Data/GA_0417_expenditure_clean.rds")
-```
 
 ```{r combine expenditure and revenue data}
 
@@ -386,38 +310,6 @@ download_info <- tibble::tibble(year = years, url = links)
 
 ```
 
-```{r This didn't work as xls or xlsx should be downloaded first(at least temporarily)}
-
-# library(readr)
-# library(readxl)
-# library(purrr)
-# library(tools)
-# 
-# fte_list2 <- list()
-# 
-# for (i in seq_along(links)) {
-#   file_url <- links[i]
-#   year <- years[i]
-#   ext <- file_ext(file_url)     # Extract the file extension (csv, xls, xlsx)
-# 
-#   message("Reading year: ", year) #Just tells you what year’s file is being read. This helps track progress.
-# 
-#   #if the file is csv
-#   if (ext == "csv") {
-#     fte_list2[[as.character(year)]] <- read_csv(file_url)
-# 
-#   } else if (ext %in% c("xls", "xlsx")) {
-#     #Gets all sheet names with excel_sheets()
-#     sheets <- excel_sheets(file_url) 
-#     #Reads each sheet using map(), and stores them as a sublist
-#     fte_list2[[as.character(year)]] <- map(sheets, ~ read_excel(file_url, sheet = .x)) 
-#     names(fte_list2[[as.character(year)]]) <- sheets
-# 
-#   } else {
-#     warning("Unsupported file type for URL: ", file_url)
-#   }
-# }
-```
 
 ```{r read and save files from webpage}
 library(readr)
@@ -657,8 +549,6 @@ saveRDS(GA_0422_FTE2_clean, file = "Data/GA_0422_FTE2_clean.rds")
 ```
 
 
-
-
 # download financial statement from (https://ted.cviog.uga.edu/financial-documents/budgets-financial-docs)
 1. Filter all entities that start with "School District:" & 
 Filter: fiscal year between 2004 and 2019 &
@@ -799,14 +689,6 @@ for (district in school_districts) {
 
 ```
 
-```{r (fixed it) check which file was downloaded twice or more}
-
-<!-- log_text <- paste(readLines("log.txt"), collapse = "\n") -->
-<!-- download_lines <- stringr::str_subset(log_lines, "^Downloaded:") -->
-<!-- file_names <- stringr::str_extract(download_lines, "(?<=Downloaded: ).+") -->
-<!-- duplicates <- file_counts[file_counts > 1] -->
-<!-- duplicates -->
-```
 
 # ACS file download using api
 
@@ -823,151 +705,6 @@ census_api_key(Sys.getenv("CENSUS_API_KEY"), install = TRUE, overwrite = TRUE)
 
 ```
 
-```{r searching for variables}
-v09 <- load_variables(2009, "acs5/profile", cache = TRUE)
-
-View(v09)
-
-
-sd_income_ga <- get_acs(
-  geography = "school district (unified)",   # or elementary / secondary
-  variables = c(per_capita_income = "B19301_001"),
-  state = "GA",
-  survey = "acs5",
-  year = 2022                                # change as needed
-) %>%
-  select(GEOID, NAME, variable, estimate, moe)
-
-# "DP05_0001E	Number!!Estimate!!SEX AND AGE!!Total population"
-# "DP05_0018PE	Percent!!Estimate!!SEX AND AGE!!Total population!!18 years and over"
-# "DP02_0067PE	Percent!!Estimate!!EDUCATIONAL ATTAINMENT!!Population 25 years and over!!Percent bachelor's degree or higher"
-# "DP02_0092PE	Percent!!Estimate!!PLACE OF BIRTH!!Total population!!Foreign born"
-# "DP02_0112PE	Percent!!Estimate!!LANGUAGE SPOKEN AT HOME!!Population 5 years and over!!Language other than English"
-# "DP03_0063E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Total households!!Median household income (dollars)"
-# "DP03_0089E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Families!!Per capita income (dollars)"
-
-```
-
-
-```{r Example: Get median household income by state from 2022 ACS 5-Year}
-
-# v09 <- load_variables(2009, "acs5/profile", cache = TRUE)
-# 
-# ACS09 <- get_acs(
-#   geography = "county", #county level
-#   variables = c(totalE = "DP05_0001E",
-#                 over18PE = "DP05_0018PE",
-#                 eduPE = "DP02_0064PE",
-#                 migrantPE = "DP02_0092PE",
-#                 LanguagePE = "DP02_0112PE",
-#                 NoEngPE = "DP02_0113PE",
-#                 incomeE = "DP03_0063E",
-#                 income_percapitaE = "DP03_0089E"
-#                 ), 
-#   year = 2009,
-#   state = 13, #Georgia only
-#   survey = "acs5" #5-year ACS data
-# )
-# 
-# #checking missing: all missing variables is from DP02_0067P
-# ACS09 %>% 
-#   filter(if_any(everything(), is.na))%>%
-#   count(variable)
-# 
-# ACS09<-ACS09%>%
-#   left_join(v09, by=c("variable" = "name"))%>%
-#   select(-concept)
-# 
-
-
-# "DP05_0001E	Number!!Estimate!!SEX AND AGE!!Total population"
-# "DP05_0018PE	Percent!!Estimate!!SEX AND AGE!!Total population!!18 years and over"
-# "DP02_0067PE	Percent!!Estimate!!EDUCATIONAL ATTAINMENT!!Population 25 years and over!!Percent bachelor's degree or higher"
-# "DP02_0092PE	Percent!!Estimate!!PLACE OF BIRTH!!Total population!!Foreign born"
-# "DP02_0112PE	Percent!!Estimate!!LANGUAGE SPOKEN AT HOME!!Population 5 years and over!!Language other than English"
-# "DP02_0113PE	Percent!!Estimate!!LANGUAGE SPOKEN AT HOME!!Population 5 years and over!!Language other than English!!Speak English less than ""very well"""
-# "DP03_0063E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Total households!!Median household income (dollars)"
-# "DP03_0089E	Number!!Estimate!!INCOME AND BENEFITS (IN 2009 INFLATION-ADJUSTED DOLLARS)!!Families!!Per capita income (dollars)"
-```
-
-```{r for loop , eval=FALSE}
-
-#################the code here will not be run###############################################
-
-ACS_data <- list()
-
-for (i in 2009:2019) {
-  v <- load_variables(i, "acs5/profile", cache = TRUE)
-
-  acs_data <- get_acs(
-    geography = "county",
-    variables = c(
-      totalE = "DP05_0001E",
-      over18PE = "DP05_0018PE",
-      eduPE = "DP02_0064PE",
-      migrantPE = "DP02_0092PE",
-      LanguagePE = "DP02_0112PE",
-      NoEngPE = "DP02_0113PE",
-      incomeE = "DP03_0063E",
-      income_percapitaE = "DP03_0089E"
-    ),
-    year = i,
-    state = 13,
-    survey = "acs5"
-  )
-
-  acs_data_labeled <- acs_data %>%
-    left_join(v, by = c("variable" = "name")) %>%
-    select(-concept) %>%
-    mutate(year = i)
-  
-  ACS_data[[as.character(i)]] <- acs_data_labeled
-}
-
-```
-
-```{r checking the variable is consistent , eval=FALSE}
-
-#################the code here will not be run###############################################
-
-wide_table <- Reduce(
-  function(x, y) {
-    x[1:8, ] %>%   # only the first 8 rows
-      left_join(
-        y[1:8, ] %>% select(variable, label, year), # shrink down y (only first 8 rows and selected variables)
-        by = "variable"
-      )
-  },
-  ACS_data
-)
-
-view(wide_table)
-
-# Step 1: Pivot the label (estimate) columns
-label_long <- wide_table %>%
-  select(variable, starts_with("label")) %>%
-  pivot_longer(
-    cols = starts_with("label"),
-    # names_to = "source",
-    values_to = "estimate"
-  )
-
-# Step 2: Pivot the year columns
-year_long <- wide_table %>%
-  select(variable, starts_with("year")) %>%
-  pivot_longer(
-    cols = starts_with("year"),
-    values_to = "year"
-  )
-
-# Step 3: Combine (they align row-by-row)
-long_combined <- bind_cols(
-  label_long %>% select(variable, estimate),
-  year_long %>% select(year)
-)
-
-write_csv(long_combined, "long_combined.csv")
-```
 
 ```{r 2009}
 
@@ -1167,21 +904,6 @@ ACS_data[["2019"]] <- ACS2019 %>%
 view(ACS_data[["2019"]] )
 ```
 
-
-```{r checking the variable is consistent}
-
-# Append wide by 'only' by row sequence
-
-# Step 1: Preprocess — select only needed columns and first 8 rows
-df_list_clean <- map(ACS_data, ~ .x[1:9, ] %>% select(variable, code, label, year)) #Map: a function from the purrr package that lets you apply a function to each element of a list and return a new list.
-
-# Step 2: Combine long by row order using rbind
-long_table <- reduce(df_list_clean, rbind)
-view(long_table)
-
-
-write_csv(long_table, "long_table.csv") # the names match across years
-```
 
 ```{r bind the list and save the data}
 # Combine into one data frame
@@ -1564,7 +1286,6 @@ LAUS0419<-bind_rows(laus_data1, laus_data2, laus_data3, laus_data4)
 ```
 
 
-
 ```{r bind rows and clean the data}
 #clean the data
 LAUS0419<- LAUS0419%>%
@@ -1779,51 +1500,6 @@ for (i in seq_len(nrow(files))) {
 }
 ```
 
-```{r layout files download}
-
-# Step 2: Find <td> nodes with "Text File"
-hrefs <- doc %>%
-  html_nodes(xpath = "//td[small[contains(text(), 'Excel File')]]") %>% #alternatively using html_nodes("tr td:nth-child(2) a")
-  html_nodes("a")%>%
-  html_attr("href")
-
-years <- doc %>%
-  html_nodes(xpath = "//tr/td[1]/strong") %>%  #  finds all <strong> tags that are inside <td> and <tr>. or use XPath: "//tr/td/strong"
-  html_text(trim = TRUE)
-
-files <- tibble::tibble(year = years, url = hrefs) # make it a dataset with two variables
-
-# 3. Construct full URLs
-files$url_full <- paste0(base_url, files$url)
-files$names <- paste0(files$year, ".zip")
-
-view(files)
-
-# 4. Download each file and save
-## Define the URL and destination
-
-zip_dir <- file.path(getwd(), "PSS", "layout")
-unzip_dir <- file.path(getwd(), "PSS", "layout")
-
-## Create the directory if it doesn't exist
-dir.create(zip_dir, recursive = TRUE, showWarnings = FALSE)
-dir.create(unzip_dir, recursive = TRUE, showWarnings = FALSE)
-
-## for loop (save - unzip)
-for (i in seq_len(nrow(files))) {
-  destfile<-file.path(zip_dir, files$names[i])
-
-  # Step 1: Download the ZIP file
-  download.file(files$url_full[i],
-                destfile = destfile,
-                mode = "wb")
-  
-  # Step 2: Unzip to the specified folder
-  unzip(destfile, exdir = unzip_dir)
-  message("Saved: ", files$names[i])
-}
-```
-
 
 ```{r read files to R list}
 
@@ -1924,7 +1600,6 @@ pss_0418_reduced <- lapply(pss_0418_cleannames, function(df) {
 ```
 
 
-
 ```{r bind rows}
 
 # Combine all years into one data frame
@@ -1944,120 +1619,7 @@ table(pss0418_test$P415, useNA = "ifany")
 write_csv(pss0418_GA, "Data/pss0418_GA.csv")
 saveRDS(pss0418_GA, file = "Data/pss0418_GA.rds")
 ```
-# enrollment (GOSA)
-
-```{r get the urls}
-library(httr)
-library(rvest)
-library(stringr)
-
-# 1. Load the page
-url <- "https://download.gosa.ga.gov/"
-page <- read_html(url)
-
-# 2. Extract only the Certified Personnel section <td>
-enrollment_sub <- page %>%
-  html_nodes(xpath = "//tr[td[1]//h3[normalize-space(.)='Enrollment by Subgroup Programs']]/td[2]")
-
-# 3. Extract <a> tags from that section
-certified_links <- enrollment_sub %>%
-  html_nodes("a")
-
-# 4. Get file URLs and visible link text
-hrefs <- certified_links %>% html_attr("href")
-file_names <- certified_links %>% html_text(trim = TRUE)
-
-# 5. Clean file names (e.g., remove slashes, ensure .csv or .xls extensions)
-file_names_clean <- str_replace_all(file_names, "[^0-9a-zA-Z.-]", "_")  # clean text
-
-
-```
-
-```{r Download the files}
-down_dir <- "G:/My Drive/Research/Data/School-level/Data_GA_Schools/GADOE/Enrollment by subgroups"
-dir.create(down_dir, recursive = TRUE, showWarnings = FALSE)
-
-for (i in seq_along(hrefs)) {
-
-  # remove any query string, then get extension
-  url_i <- hrefs[i]
-  url_no_q <- sub("\\?.*$", "", url_i)
-  ext <- tolower(tools::file_ext(url_no_q))
-
-  # fallback if extension missing
-  if (ext == "") ext <- "dat"
-
-  # clean base name
-  base <- file_names[i]
-  if (is.na(base) || base == "") base <- basename(URLdecode(url_no_q))
-
-  base <- gsub("[^0-9A-Za-z._-]+", "_", base)  # clean characters
-  base <- sub("\\.[A-Za-z0-9]+$", "", base)    # strip existing extension if any
-
-  file_name <- paste0(base, ".", ext)
-  destfile  <- file.path(down_dir, file_name)
-
-  message("Downloading: ", file_name)
-
-  tryCatch(
-    download.file(url_i, destfile = destfile, mode = "wb", quiet = TRUE),
-    error = function(e) message("Failed: ", url_i, " | ", conditionMessage(e))
-  )
-}
-
-```
-
-
-
 # Certified Personnel (GOSA)
-
-```{r get the urls}
-library(httr)
-library(rvest)
-library(stringr)
-
-# 1. Load the page
-url <- "https://gosa.georgia.gov/dashboards-data-report-card/downloadable-data"
-page <- read_html(url)
-
-# 2. Extract only the Certified Personnel section <td>
-certified_section <- page %>%
-  html_nodes(xpath = "//tr[td/strong[contains(text(),'Certified Personnel')]]/td[3]")
-
-# 3. Extract <a> tags from that section
-certified_links <- certified_section %>%
-  html_nodes("a")
-
-# 4. Get file URLs and visible link text
-hrefs <- certified_links %>% html_attr("href")
-file_names <- certified_links %>% html_text(trim = TRUE)
-
-# 5. Clean file names (e.g., remove slashes, ensure .csv or .xls extensions)
-file_names_clean <- str_replace_all(file_names, "[^0-9a-zA-Z.-]", "_")  # clean text
-
-
-```
-
-```{r Download the files}
-
-down_dir <- file.path(getwd(), "certified_personnel")
-dir.create("certified_personnel", recursive = TRUE, showWarnings = FALSE)
-
-for (i in seq_along(hrefs)) {
-  # Get correct extension from URL
-  ext <- tools::file_ext(hrefs[i])
-  file_name <- paste0(file_names[i], ".", ext)
-  destfile<-file.path(down_dir, file_name)
-  
-  # Download
-  message("Downloading: ", file_name)
-  tryCatch({
-    download.file(hrefs[i], destfile = destfile, mode = "wb")
-  }, error = function(e) {
-    message("Failed to download ", hrefs[i])
-  })
-}
-```
 
 
 ```{r read files to R list}
@@ -2083,16 +1645,6 @@ cp1119<-cp_list[1:9]
 
 ```
 
-
-```{r cleaning }
-
-# See if variable names are compatible
-ref_vars <- names(cp1119[[1]]) #reference names
-all_setequal <- sapply(cp1119, function(x) setequal(names(x), ref_vars)) #compare names of x (data in the list) is same as reference names (sequence does not matter)
-all_setequal
-all(sapply(cp1119, function(x) setequal(names(x), ref_vars))) # it shows names in 'all' datasets are the same
-
-```
 
 ```{r bind rows}
 
